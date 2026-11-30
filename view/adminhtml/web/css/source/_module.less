@@ -1,0 +1,338 @@
+@js-launcher-clear-border: #bbb;
+@js-launcher-clear-hover-background: #f3f3f3;
+@js-launcher-clear-hover-text: #222;
+@js-launcher-clear-text: #303030;
+@js-launcher-config-highlight: #eb5202;
+@js-launcher-filter-border: #ccc;
+@js-launcher-focus-border: #777;
+@js-launcher-footer-border: #e4e4e4;
+@js-launcher-heading-text: #242424;
+@js-launcher-modal-shadow: rgba(0, 0, 0, .2);
+@js-launcher-muted-text: #666;
+@js-launcher-result-selected-background: #f0f0f0;
+@js-launcher-result-text: #262626;
+@js-launcher-searchbar-border: #c8c8c8;
+@js-launcher-searchbar-focus-shadow: #e6e6e6;
+@js-launcher-shortcut-background: #f1f1f1;
+@js-launcher-shortcut-border: #ddd;
+@js-launcher-surface: #fff;
+@js-launcher-trigger-border: #c2c2c2;
+@js-launcher-trigger-focus: #514943;
+@js-launcher-trigger-hover-background: #f5f5f5;
+@js-launcher-trigger-hover-border: #888;
+@js-launcher-trigger-hover-text: #332c27;
+@js-launcher-trigger-text: #41362f;
+
+.page-header-actions > .js-launcher-header-trigger {
+    align-items: center;
+    background: @js-launcher-surface;
+    border: 1px solid @js-launcher-trigger-border;
+    border-radius: 5px;
+    box-shadow: none;
+    box-sizing: border-box;
+    clear: none;
+    color: @js-launcher-trigger-text;
+    display: flex;
+    flex-shrink: 0;
+    float: right;
+    font-size: 13px;
+    font-weight: 500;
+    gap: 7px;
+    height: @page-header-action__height;
+    line-height: 20px;
+    margin: 0 8px 0 0;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0 10px;
+    white-space: nowrap;
+    &:hover,
+    &:focus {
+        background: @js-launcher-trigger-hover-background;
+        border-color: @js-launcher-trigger-hover-border;
+        color: @js-launcher-trigger-hover-text;
+    }
+    &:focus-visible {
+        outline: 2px solid @js-launcher-trigger-focus;
+        outline-offset: 2px;
+    }
+    &:disabled {
+        cursor: default;
+        opacity: .5;
+    }
+    svg {
+        flex: 0 0 18px;
+    }
+    .js-launcher-trigger-shortcut {
+        background: @js-launcher-shortcut-background;
+        border: 1px solid @js-launcher-shortcut-border;
+        border-radius: 3px;
+        color: @js-launcher-muted-text;
+        font: inherit;
+        font-size: 11px;
+        padding: 0 4px;
+    }
+}
+@media (max-width: 1600px) {
+    .page-header-actions > .js-launcher-header-trigger .js-launcher-trigger-shortcut {
+        display: none;
+    }
+}
+@media (max-width: 1300px) {
+    .page-header-actions > .js-launcher-header-trigger .js-launcher-trigger-label {
+        display: none;
+    }
+}
+.js-launcher-modal {
+    .modal-inner-wrap {
+        border-radius: 14px;
+        box-shadow: 0 12px 42px @js-launcher-modal-shadow;
+        max-width: 640px;
+        overflow: hidden;
+        width: 92%;
+    }
+    .modal-header {
+        padding: 24px 24px 14px;
+    }
+    .modal-title {
+        border: 0;
+        color: @js-launcher-heading-text;
+        font-size: 22px;
+        font-weight: 600;
+        margin: 0;
+        padding: 0;
+    }
+    .action-close {
+        padding: 20px;
+    }
+    .modal-content {
+        padding: 0 24px 18px;
+    }
+    .modal-footer {
+        display: none;
+    }
+    .js-launcher-label {
+        clip: rect(0, 0, 0, 0);
+        height: 1px;
+        overflow: hidden;
+        position: absolute;
+        width: 1px;
+    }
+    .js-launcher-searchbar {
+        align-items: center;
+        background: @js-launcher-surface;
+        border: 1px solid @js-launcher-searchbar-border;
+        border-radius: 8px;
+        display: flex;
+        gap: 12px;
+        min-height: 48px;
+        padding: 0 12px;
+    }
+    .js-launcher-searchbar:focus-within {
+        border-color: @js-launcher-focus-border;
+        box-shadow: 0 0 0 2px @js-launcher-searchbar-focus-shadow;
+    }
+    .js-launcher-search-icon {
+        border: 1.8px solid @js-launcher-muted-text;
+        border-radius: 50%;
+        flex: 0 0 15px;
+        height: 15px;
+        margin-right: 3px;
+        position: relative;
+        width: 15px;
+    }
+    .js-launcher-search-icon:after {
+        background: @js-launcher-muted-text;
+        border-radius: 2px;
+        bottom: -3px;
+        content: '';
+        height: 2px;
+        position: absolute;
+        right: -5px;
+        transform: rotate(45deg);
+        width: 7px;
+    }
+    .js-launcher-query {
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        flex: 1;
+        font-size: 17px;
+        height: 46px;
+        min-width: 0;
+        outline: none;
+        padding: 8px 0;
+        width: 100%;
+    }
+    .js-launcher-query:focus {
+        border: 0;
+        box-shadow: none;
+        outline: none;
+    }
+    .js-launcher-query::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+    }
+    .js-launcher-clear {
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        color: @js-launcher-muted-text;
+        font-size: 24px;
+        line-height: 30px;
+        padding: 0 5px;
+    }
+    .js-launcher-clear[hidden],
+    .js-launcher-modes[hidden] {
+        display: none;
+    }
+    .js-launcher-modes {
+        align-items: stretch;
+        display: flex;
+        gap: 10px;
+        margin: 12px 0 0;
+    }
+    .js-launcher-filter {
+        background-color: @js-launcher-surface;
+        border: 1px solid @js-launcher-filter-border;
+        border-radius: 7px;
+        flex: 1;
+        font-size: 14px;
+        height: 38px;
+        min-width: 0;
+        padding: 6px 30px 6px 12px;
+    }
+    .js-launcher-search-action {
+        background: @js-launcher-surface;
+        border: 1px solid @js-launcher-clear-border;
+        border-radius: 7px;
+        color: @js-launcher-clear-text;
+        font-weight: 500;
+        padding: 8px 14px;
+        white-space: nowrap;
+    }
+    .js-launcher-search-action:hover,
+    .js-launcher-clear:hover {
+        background: @js-launcher-clear-hover-background;
+        color: @js-launcher-clear-hover-text;
+    }
+    .js-launcher-status {
+        color: @js-launcher-muted-text;
+        font-size: 12px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        padding: 15px 2px 10px;
+    }
+    .js-launcher-results {
+        max-height: 48vh;
+        min-height: 70px;
+        overflow-y: auto;
+    }
+    .js-launcher-result {
+        align-items: center;
+        background: @js-launcher-surface;
+        border: 0;
+        border-radius: 8px;
+        box-sizing: border-box;
+        color: @js-launcher-result-text;
+        display: flex;
+        gap: 13px;
+        min-height: 60px;
+        padding: 13px 12px;
+        text-align: left;
+        text-decoration: none;
+        width: 100%;
+    }
+    .js-launcher-result:hover,
+    .js-launcher-result[aria-selected='true'] {
+        background: @js-launcher-result-selected-background;
+        color: @js-launcher-result-text;
+        text-decoration: none;
+    }
+    .js-launcher-result:focus-visible {
+        outline: 2px solid @js-launcher-focus-border;
+        outline-offset: -2px;
+    }
+    .js-launcher-result-icon,
+    .js-launcher-result-arrow {
+        align-items: center;
+        color: @js-launcher-muted-text;
+        display: flex;
+        flex: 0 0 24px;
+    }
+    .js-launcher-result-icon svg {
+        height: 24px;
+        width: 24px;
+    }
+    .js-launcher-result-arrow {
+        flex-basis: 16px;
+    }
+    .js-launcher-result-arrow svg {
+        height: 16px;
+        width: 16px;
+    }
+    .js-launcher-group-heading {
+        color: @js-launcher-muted-text;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        padding: 10px 12px 4px;
+        text-transform: uppercase;
+    }
+    .js-launcher-result-type {
+        color: @js-launcher-muted-text;
+        flex: 0 0 auto;
+        font-size: 11px;
+        max-width: 96px;
+        text-align: right;
+    }
+    .js-launcher-result-content {
+        flex: 1;
+        min-width: 0;
+    }
+    .js-launcher-title,
+    .js-launcher-subtitle {
+        display: block;
+        overflow-wrap: anywhere;
+    }
+    .js-launcher-title {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.45;
+    }
+    .js-launcher-subtitle {
+        color: @js-launcher-muted-text;
+        font-size: 12px;
+        line-height: 1.45;
+        margin-top: 3px;
+    }
+    .js-launcher-subtitle:empty {
+        display: none;
+    }
+    .js-launcher-help {
+        border-top: 1px solid @js-launcher-footer-border;
+        color: @js-launcher-muted-text;
+        font-size: 12px;
+        margin-top: 12px;
+        padding: 13px 2px 0;
+    }
+    @media (max-width: 480px) {
+        .modal-header {
+            padding: 18px 16px 12px;
+        }
+        .modal-content {
+            padding: 0 16px 16px;
+        }
+        .js-launcher-modes {
+            flex-wrap: wrap;
+        }
+        .js-launcher-filter {
+            flex-basis: 100%;
+        }
+        .js-launcher-result-type {
+            display: none;
+        }
+    }
+}
+.js-launcher-highlight {
+    outline: 2px solid @js-launcher-config-highlight !important;
+    outline-offset: 3px;
+}

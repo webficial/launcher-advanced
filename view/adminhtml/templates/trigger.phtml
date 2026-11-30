@@ -1,0 +1,14 @@
+<?php if ($block->showTrigger()): ?>
+    <button type="button" class="js-launcher-header-trigger" id="js-launcher-header-trigger"
+            aria-haspopup="dialog" disabled
+            aria-label="<?= $escaper->escapeHtmlAttr(__('Open Launcher (%1)', $block->getShortcutLabel())) ?>"
+            title="<?= $escaper->escapeHtmlAttr(__('Open Launcher (%1)', $block->getShortcutLabel())) ?>">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <circle cx="10.5" cy="10.5" r="6.5"/>
+            <path d="m16 16 5 5"/>
+        </svg>
+        <span class="js-launcher-trigger-label"><?= $escaper->escapeHtml(__('Launcher')) ?></span>
+        <kbd class="js-launcher-trigger-shortcut"><?= $escaper->escapeHtml($block->getShortcutLabel()) ?></kbd>
+    </button>
+<?php endif; ?>

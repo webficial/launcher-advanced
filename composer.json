@@ -1,0 +1,39 @@
+{
+    "name": "webficial/launcher-advanced",
+    "description": "Indexed Magento Admin entity and navigation command palette",
+    "type": "magento2-module",
+    "license": "MIT",
+    "version": "2.1.2",
+    "require": {
+        "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
+        "magento/framework": "^103.0",
+        "magento/module-backend": "^102.0",
+        "magento/module-config": "^101.2",
+        "magento/module-ui": "^101.2",
+        "magento/module-store": "^101.1",
+        "magento/module-sales": "^103.0",
+        "magento/module-catalog": "^104.0",
+        "magento/module-customer": "^103.0",
+        "magento/module-cms": "^104.0",
+        "magento/module-eav": "^102.1",
+        "psr/log": "^1.0 || ^2.0 || ^3.0"
+    },
+    "conflict": {
+        "webficial/launcher": "*",
+        "jsutariya/launcher": "*",
+        "jsutariya/launcher-advanced": "*"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Webficial\\LauncherAdvanced\\": ""
+        }
+    },
+    "authors": [
+        {
+            "name": "Webficial Technologies"
+        }
+    ]
+}

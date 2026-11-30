@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="header.inner.right">
+            <block class="Webficial\LauncherAdvanced\Block\Adminhtml\JsNav" name="js.launcher.trigger" template="Webficial_LauncherAdvanced::trigger.phtml" after="-" aclResource="Webficial_LauncherAdvanced::use" cacheable="false"/>
+        </referenceContainer>
+        <referenceContainer name="before.body.end">
+            <block class="Webficial\LauncherAdvanced\Block\Adminhtml\JsNav" name="js.launcher" template="Webficial_LauncherAdvanced::js-nav.phtml" cacheable="false"/>
+        </referenceContainer>
+    </body>
+</page>

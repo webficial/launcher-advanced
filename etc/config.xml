@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <js_launcher_advanced>
+            <options>
+                <enabled>1</enabled>
+                <button_placement>header</button_placement>
+                <entity_search_enabled>1</entity_search_enabled>
+                <allow_restricted_roles>0</allow_restricted_roles>
+                <shortcut_code_first>17</shortcut_code_first>
+                <shortcut_code_second>77</shortcut_code_second>
+            </options>
+            <search>
+                <orders>auto</orders>
+                <invoices>demand</invoices>
+                <shipments>demand</shipments>
+                <creditmemos>demand</creditmemos>
+                <products>auto</products>
+                <customers>auto</customers>
+                <categories>auto</categories>
+                <pages>auto</pages>
+                <blocks>demand</blocks>
+                <returns>demand</returns>
+                <companies>auto</companies>
+                <automatic>1</automatic>
+                <debounce>300</debounce>
+                <min_length>3</min_length>
+                <related_invoice>1</related_invoice>
+                <related_shipment>1</related_shipment>
+                <related_creditmemo>1</related_creditmemo>
+                <related_rma>1</related_rma>
+            </search>
+        </js_launcher_advanced>
+    </default>
+</config>

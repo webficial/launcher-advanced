@@ -1,0 +1,24 @@
+<?php if ($block->isEnabled()): ?>
+<div class="js-launcher-root" data-mage-init="<?= $escaper->escapeHtmlAttr($block->getInitJson()) ?>">
+    <div class="js-launcher-dialog" hidden>
+        <label class="js-launcher-label" for="js-launcher-query"><?= $escaper->escapeHtml(__('Search Admin')) ?></label>
+        <div class="js-launcher-searchbar">
+            <span class="js-launcher-search-icon" aria-hidden="true"></span>
+            <input type="search" id="js-launcher-query" class="js-launcher-query"
+                   autocomplete="off" role="combobox" aria-autocomplete="list"
+                   aria-expanded="false" aria-controls="js-launcher-results"
+                   placeholder="<?= $escaper->escapeHtmlAttr(__('Search anything in Admin…')) ?>"/>
+            <button type="button" class="js-launcher-clear" hidden
+                    aria-label="<?= $escaper->escapeHtmlAttr(__('Clear search')) ?>">
+                <span aria-hidden="true">×</span>
+            </button>
+        </div>
+        <div class="js-launcher-modes" hidden></div>
+        <div class="js-launcher-status" role="status" aria-live="polite"></div>
+        <div id="js-launcher-results" class="js-launcher-results" role="listbox"></div>
+        <div class="js-launcher-help">
+            <?= $escaper->escapeHtml(__('↑ ↓ Navigate · Enter Open · Ctrl+Enter New Tab · Esc Close')) ?>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
