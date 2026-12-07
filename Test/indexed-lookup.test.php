@@ -537,4 +537,61 @@ check(
         end($db->calls)[1] === [41, 'Running short%'],
     'large catalog preserves indexed prefix and flags reduced coverage',
 );
+// v2.1.3: category paths are enriched only for returned, authorized records.
+$db->indexes['prefix_catalog_category_entity_varchar'] = [
+    $idx('NATIVE', ['entity_id', 'attribute_id', 'store_id'], 'unique'),
+    $idx('FT', ['value'], 'fulltext', 'FULLTEXT'),
+];
+$db->queuedRows = [
+    [['entity_id' => 42, 'value' => 'Shoes'], ['entity_id' => 43, 'value' => 'Shoes']],
+    [['entity_id' => 42, 'path' => '1/2/10/42'], ['entity_id' => 43, 'path' => '1/2/11/43']],
+    [
+        ['entity_id' => 2, 'value' => 'Default Category'], ['entity_id' => 10, 'value' => 'Men'],
+        ['entity_id' => 11, 'value' => 'Women'], ['entity_id' => 42, 'value' => 'Shoes'],
+        ['entity_id' => 43, 'value' => 'Shoes'],
+    ],
+];
+$before = count($db->calls);
+$result = $service->search('Shoes', 'category-name')['items'];
+check(
+    array_column($result, 'subtitle') === [
+        'Default Category › Men › Shoes · ID: 42', 'Default Category › Women › Shoes · ID: 43',
+    ],
+    'duplicate category names display distinct full breadcrumbs',
+);
+check(
+    count($db->calls) === $before + 3 && $db->calls[$before + 1][1] === [42, 43] &&
+        $db->calls[$before + 2][1] === [2, 10, 42, 11, 43, 41] &&
+        str_contains($db->calls[$before + 2][0], 'FORCE INDEX (`NATIVE`)'),
+    'two indexed enrichment queries with shared ancestors deduplicated',
+);
+$db->queuedRows = [
+    [['entity_id' => 42]],
+    [['entity_id' => 42, 'path' => '1/2/10/42']],
+    [['entity_id' => 2, 'value' => 'Default Category'], ['entity_id' => 42, 'value' => 'Shoes']],
+];
+$result = $service->search('42', 'category')['items'];
+check(
+    $result[0]['label'] === 'Shoes' &&
+        $result[0]['subtitle'] === 'Default Category › Category #10 › Shoes · ID: 42' &&
+        $result[0]['url'] === 'catalog/category/edit/id=42',
+    'category ID lookup resolves name and handles missing ancestor safely',
+);
+$before = count($db->calls);
+$restrictedService = new Service($restrictedAccess, $lookup, $text, new Logger());
+check(
+    $restrictedService->search('Shoes', 'category-name')['items'] === [] && count($db->calls) === $before,
+    'no category breadcrumb queries without category ACL',
+);
+$plain = [['type' => 'order', 'entityId' => 42, 'label' => '42', 'subtitle' => 'ID: 42']];
+check(
+    $text->withCategoryPaths($plain) === $plain && count($db->calls) === $before,
+    'no extra queries for non-category results',
+);
+$db->indexes['prefix_catalog_category_entity_varchar'] = [];
+$plain = [['type' => 'category-name', 'entityId' => 42, 'label' => 'Shoes', 'subtitle' => 'ID: 42']];
+check(
+    $text->withCategoryPaths($plain) === $plain && count($db->calls) === $before,
+    'missing native name index preserves original result without scans',
+);
 fwrite(STDOUT, "All checks passed. No database or Magento runtime was used.\n");

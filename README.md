@@ -1,4 +1,4 @@
-# Webficial Advanced Launcher — 2.1.2
+# Webficial Advanced Launcher — 2.1.4
 
 Vendor: **Webficial Technologies**.
 
@@ -185,3 +185,21 @@ Search for `Running short`, `short run` or `category:Shoes` without needing the 
 ## 2.1.2 — Menu-first search ranking
 
 Matching menu entries always rank first, followed by configuration entries and matching entity records. Text relevance remains the ordering rule within each tier. Explicit filters still restrict the search. Priority is applied before result limits and again when asynchronous entity results merge. No database or ACL changes.
+
+## 2.1.3 — Category breadcrumbs
+
+Category name and ID search results display the default-store category path and entity ID, e.g. `Default Category › Men › Shoes · ID: 42`. The invisible global root is omitted. After ranking and limiting results, two batched indexed reads retrieve paths and ancestor names; no additional schema, per-category queries or persistent cache is required. Missing ancestor names use category IDs; if the native indexes or path lookup are unavailable, the original result remains usable. Existing category ACL and Commerce staging restrictions are unchanged. Paths reflect store ID 0, not translated store-view labels.
+
+
+## 2.1.4 — Configuration path search
+
+Paste a configuration path such as `general/store_information/name` into All entities, or use
+`cfg:general/store_information/name` to search configuration only. Field results display their
+effective configuration path under the existing Admin breadcrumb. An exact path ranks first
+within configuration results; menu priority is unchanged. Partial paths also match.
+Fields declaring a custom `config_path` in system.xml can be found by either their storage
+path or their Admin structure path. Links always use the actual Admin section and field
+anchor, not the storage path, to open and highlight the correct field where Magento uses
+standard form markup. Existing visibility, section ACL and default-scope restrictions
+remain in force. No configuration values are retrieved and no database indexes are added.
+Category breadcrumbs from 2.1.3 remain available for category name and ID searches.

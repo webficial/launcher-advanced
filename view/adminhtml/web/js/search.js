@@ -9,13 +9,25 @@ define([], function () {
         return items.map(function (item) {
             return Object.assign({}, item, {
                 normalized: normalize(item.label),
-                haystack: normalize([item.label, item.subtitle, item.keywords].join(' '))
+                haystack: normalize(
+                    [item.label, item.subtitle, item.keywords, item.configPath, item.structurePath].join(' ')
+                )
             });
         });
     }
     // Navigation is the primary purpose of the launcher; relevance ranks within each tier.
     function priority(item) {
         return item.type === 'menu' ? 0 : item.type === 'config' ? 1 : 2;
+    }
+    function relevance(item, q) {
+        var label = normalize(item.label),
+            paths = item.type === 'config' ? [item.configPath, item.structurePath, item.keywords] : [];
+        if (paths.some(function (path) {
+            return normalize(path) === q;
+        })) {
+            return 120;
+        }
+        return label === q ? 100 : label.indexOf(q) === 0 ? 80 : label.indexOf(q) !== -1 ? 60 : 30;
     }
     function rank(items, query, mode, limit) {
         var q = normalize(query),
@@ -35,14 +47,7 @@ define([], function () {
             .map(function (item) {
                 return {
                     item: item,
-                    score:
-                        item.normalized === q
-                            ? 100
-                            : item.normalized.indexOf(q) === 0
-                              ? 80
-                              : item.normalized.indexOf(q) !== -1
-                                ? 60
-                                : 30
+                    score: relevance(item, q)
                 };
             })
             .sort(function (a, b) {
@@ -77,8 +82,7 @@ define([], function () {
         var ranked = local
             .concat(remote)
             .map(function (item, index) {
-                var label = normalize(item.label),
-                    score = label === q ? 100 : label.indexOf(q) === 0 ? 80 : label.indexOf(q) !== -1 ? 60 : 30;
+                var score = relevance(item, q);
                 return { item: item, score: score, index: index };
             })
             .sort(function (a, b) {

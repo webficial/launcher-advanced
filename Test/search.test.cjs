@@ -47,3 +47,19 @@ assert.deepEqual(Array.from(search.merge(localShipping,shippingRemote,'shipping'
 assert.deepEqual(Array.from(search.merge(localShipping,shippingRemote,'shipping',groups,2),i=>i.id), ['menu-exact','menu-weak']);
 assert.deepEqual(Array.from(search.merge([],shippingRemote,'shipping',groups,25),i=>i.id), ['sku:99']);
 console.log('PASS: 3 asynchronous merge priority and cap checks');
+
+const configPaths = search.prepare([
+    {id:'cfg-exact',type:'config',label:'Store Name',keywords:'custom/group/name',
+        structurePath:'custom/group/name',configPath:'general/store_information/name'},
+    {id:'cfg-longer',type:'config',label:'Another Name',keywords:'general/store_information/name_extra',
+        configPath:'general/store_information/name_extra'},
+    {id:'menu-match',type:'menu',label:'Menu',keywords:'general/store_information/name'}
+]);
+const configIds = (query, mode='all') => Array.from(search.rank(configPaths,query,mode,20), i=>i.id);
+assert.deepEqual(configIds('general/store_information/name'), ['menu-match','cfg-exact','cfg-longer']);
+assert.deepEqual(configIds(' GENERAL/STORE_INFORMATION/NAME ', 'config'), ['cfg-exact','cfg-longer']);
+assert.deepEqual(configIds('custom/group/name', 'config'), ['cfg-exact']);
+assert.deepEqual(configIds('store_information', 'config'), ['cfg-longer','cfg-exact']);
+assert.deepEqual(Array.from(search.merge(search.rank(configPaths,'general/store_information/name','all',20),
+    [],'general/store_information/name',{},25), i=>i.id), ['menu-match','cfg-exact','cfg-longer']);
+console.log('PASS: 5 config storage/structure path, partial match and ranking checks');

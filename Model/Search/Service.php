@@ -184,7 +184,14 @@ class Service
                     : (string) __('Unavailable or unindexed search types: %1', implode(', ', array_unique($missing)));
         }
 
-        return ['items' => $this->limitResults($items, $query, $type), 'notice' => implode(' ', $notices)];
+        $items = $this->limitResults($items, $query, $type);
+        // Enrich only authorized category results after applying the global and group limits.
+        try {
+            $items = $this->text->withCategoryPaths($items);
+        } catch (\Throwable $e) {
+            $this->logger->warning('Launcher category path unavailable: ' . get_class($e));
+        }
+        return ['items' => $items, 'notice' => implode(' ', $notices)];
     }
 
     /**

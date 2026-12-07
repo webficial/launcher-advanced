@@ -250,6 +250,103 @@ class TextLookup
     }
 
     /**
+     * Add default-store category breadcrumbs to already authorized, limited results.
+     *
+     * @param array $items
+     * @return array
+     */
+    public function withCategoryPaths(array $items): array
+    {
+        $ids = [];
+        foreach ($items as $item) {
+            if (in_array($item['type'], ['category', 'category-name'], true)) {
+                $ids[] = (int) $item['entityId'];
+            }
+        }
+        if (!$ids) {
+            return $items;
+        }
+        $db = $this->resource->getConnection();
+        $entityTable = $this->resource->getTableName('catalog_category_entity');
+        $nameTable = $this->resource->getTableName('catalog_category_entity_varchar');
+        $primary = $db->getIndexList($entityTable)['PRIMARY'] ?? [];
+        if (($primary['COLUMNS_LIST'] ?? []) !== ['entity_id']) {
+            return $items;
+        }
+        $key = null;
+        foreach ($db->getIndexList($nameTable) as $index) {
+            if (strtolower((string) ($index['INDEX_METHOD'] ?? '')) === 'btree' &&
+                strtolower((string) ($index['INDEX_TYPE'] ?? '')) === 'unique' &&
+                ($index['COLUMNS_LIST'] ?? []) === ['entity_id', 'attribute_id', 'store_id']
+            ) {
+                $key = $index['KEY_NAME'];
+                break;
+            }
+        }
+        $attribute = $this->eav->getAttribute('catalog_category', 'name');
+        if (!$key || !$attribute->getId() || $attribute->getBackendType() !== 'varchar') {
+            return $items;
+        }
+        $ids = array_values(array_unique($ids));
+        $rows = $db->fetchAll(
+            'SELECT /*+ MAX_EXECUTION_TIME(750) */ entity_id, path FROM ' .
+                $db->quoteIdentifier($entityTable) . ' FORCE INDEX (PRIMARY) WHERE entity_id IN (' .
+                implode(', ', array_fill(0, count($ids), '?')) . ')',
+            $ids,
+        );
+        $paths = [];
+        $ancestorIds = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['entity_id'];
+            $path = (string) ($row['path'] ?? '');
+            if (!preg_match('/^[1-9][0-9]*(?:\/[1-9][0-9]*)*$/D', $path)) {
+                continue;
+            }
+            $parts = array_map('intval', explode('/', $path));
+            if (count($parts) > 64 || end($parts) !== $id || !in_array($id, $ids, true)) {
+                continue;
+            }
+            // Omit Magento's invisible global root, but retain each store root category.
+            if ($parts[0] === 1 && count($parts) > 1) {
+                array_shift($parts);
+            }
+            $paths[$id] = $parts;
+            foreach ($parts as $part) {
+                $ancestorIds[$part] = $part;
+            }
+        }
+        if (!$ancestorIds) {
+            return $items;
+        }
+        $ancestorIds = array_values($ancestorIds);
+        $rows = $db->fetchAll(
+            'SELECT /*+ MAX_EXECUTION_TIME(750) */ entity_id, value FROM ' .
+                $db->quoteIdentifier($nameTable) . ' FORCE INDEX (' . $db->quoteIdentifier($key) .
+                ') WHERE entity_id IN (' . implode(', ', array_fill(0, count($ancestorIds), '?')) .
+                ') AND attribute_id = ? AND store_id = 0 LIMIT ' . count($ancestorIds),
+            [...$ancestorIds, (int) $attribute->getId()],
+        );
+        $names = array_column($rows, 'value', 'entity_id');
+        foreach ($items as &$item) {
+            $id = (int) $item['entityId'];
+            if (!in_array($item['type'], ['category', 'category-name'], true) || !isset($paths[$id])) {
+                continue;
+            }
+            if ($item['type'] === 'category' && !empty($names[$id])) {
+                $item['label'] = (string) $names[$id];
+            }
+            $segments = [];
+            foreach ($paths[$id] as $part) {
+                $segments[] = $part === $id ? $item['label'] :
+                    (string) ($names[$part] ?? __('Category #%1', $part));
+            }
+            $item['subtitle'] = implode(' › ', $segments) . ' · ' . (string) __('ID: %1', $id);
+        }
+        unset($item);
+        return $items;
+    }
+
+    /**
      * Convert database rows to Admin search results.
      *
      * @param array $rows

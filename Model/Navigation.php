@@ -8,6 +8,7 @@ use Magento\Backend\Model\Menu\Config;
 use Magento\Backend\Model\Menu\Filter\IteratorFactory;
 use Magento\Backend\Model\UrlInterface;
 use Magento\Config\Model\Config\Structure;
+use Magento\Config\Model\Config\Structure\Element\Field;
 use Magento\Config\Model\Config\Structure\Element\Group;
 
 class Navigation
@@ -106,6 +107,7 @@ class Navigation
                     'id' => (string) $node->getId(),
                     'label' => (string) $node->getLabel(),
                     'group' => $node instanceof Group,
+                    'config_path' => $node instanceof Field ? (string) $node->getConfigPath() : '',
                 ];
             }
         }
@@ -113,7 +115,7 @@ class Navigation
             $path = $parentPath . '/' . $node['id'];
             $target = str_replace('/', '_', $path);
             // Section remains the fallback for custom frontend models without standard DOM IDs.
-            $items[] = $this->item(
+            $item = $this->item(
                 'config:' . $path,
                 'config',
                 $node['label'],
@@ -121,6 +123,10 @@ class Navigation
                 $url . '#js-launcher-' . rawurlencode($target),
                 $path,
             );
+            // A field can store its value under a different path from its Admin form location.
+            $item['configPath'] = $node['config_path'] !== '' ? $node['config_path'] : $path;
+            $item['structurePath'] = $path;
+            $items[] = $item;
             if ($node['group']) {
                 $group = $this->structure->getElement($path);
                 if ($group instanceof Group) {

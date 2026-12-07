@@ -159,6 +159,11 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                     $('<span>', { class: 'js-launcher-title' }).text(resultLabel(item)),
                     $('<span>', { class: 'js-launcher-subtitle' }).text(item.subtitle || '')
                 );
+                if (item.type === 'config' && item.configPath) {
+                    content.append(
+                        $('<span>', { class: 'js-launcher-subtitle' }).text(item.configPath)
+                    );
+                }
                 var group = search.group(item, groupMap);
                 var typeLabel =
                     groups[group] ||
@@ -176,7 +181,8 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                 }
                 link.attr(
                     'aria-label',
-                    resultLabel(item) + ' · ' + typeLabel + (item.subtitle ? ' · ' + item.subtitle : '')
+                    resultLabel(item) + ' · ' + typeLabel + (item.subtitle ? ' · ' + item.subtitle : '') +
+                        (item.configPath ? ' · ' + item.configPath : '')
                 );
                 link.append(
                     $('<span>', { class: 'js-launcher-result-icon' }).append(icon(item.type)),
