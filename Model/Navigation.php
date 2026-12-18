@@ -10,6 +10,8 @@ use Magento\Backend\Model\UrlInterface;
 use Magento\Config\Model\Config\Structure;
 use Magento\Config\Model\Config\Structure\Element\Field;
 use Magento\Config\Model\Config\Structure\Element\Group;
+use Magento\Config\Model\Config\Structure\Element\Tab;
+use Magento\Config\Model\Config\Structure\Element\Section;
 
 class Navigation
 {
@@ -37,9 +39,12 @@ class Navigation
         $items = [];
         $this->walkMenu($this->menu->getMenu(), [], $items);
         foreach ($this->structure->getTabs() as $tab) {
+            if (!$tab instanceof Tab) {
+                continue;
+            }
             $tabLabel = (string) $tab->getLabel();
             foreach ($tab->getChildren() as $section) {
-                if (!$section->isVisible() || !$section->isAllowed()) {
+                if (!$section instanceof Section || !$section->isVisible() || !$section->isAllowed()) {
                     continue;
                 }
                 $sectionId = (string) $section->getId();

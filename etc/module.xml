@@ -3,6 +3,11 @@
     <module name="Webficial_LauncherAdvanced">
         <sequence>
             <module name="Magento_Backend"/>
+            <module name="Magento_User"/>
+            <module name="Magento_Cron"/>
+            <module name="Magento_AdvancedSearch"/>
+            <module name="Magento_OpenSearch"/>
+            <module name="Magento_Indexer"/>
             <module name="Magento_Config"/>
             <module name="Magento_Ui"/>
             <module name="Magento_Store"/>

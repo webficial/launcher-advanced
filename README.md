@@ -1,21 +1,18 @@
-# Webficial Advanced Launcher — 2.1.4
+# Webficial Launcher Advanced — 2.2.0
 
 Vendor: **Webficial Technologies**.
 
-Standalone Magento Admin command palette with all Basic features and an index-aware entity search. MIT licensed; based on Jaimin Sutariya's original JS_Launcher module.
+Standalone Magento Admin command palette with menu and configuration navigation, entity search and personal favorites/recent searches. MIT licensed; based on Jaimin Sutariya's original Launcher module.
 
 ## Requirements and installation
 
-The Composer package accepts PHP 8.2–8.5. Use a PHP version supported by your Magento release and its supported MySQL or MariaDB version. Dependency injection compilation and XML schema validation passed on Magento Open Source 2.4.7-p10 with PHP 8.3. Browser, database and performance checks require a running staging installation.
+**Magento Open Source and Adobe Commerce (including Adobe Commerce on cloud infrastructure).** Target Magento 2.4 installations with the native Magento OpenSearch module and a PHP version supported by the installed Magento release. RMA is optional and requires the Adobe Commerce `Magento_Rma` module. No additional OpenSearch service or standalone client is installed. Third-party search engines such as ElasticSuite do not use this catalog backend. This release ports the Mage-OS launcher improvements but uses Magento's module identity, native Commerce RMA, and Commerce-aware catalog/CMS reads.
 
-Install the contents at `app/code/Webficial/LauncherAdvanced/` (registration.php must be directly inside the directory), or install the extracted package through your normal Composer workflow. **Install only one edition.** Disable/remove any old JS_Launcher or JS_LauncherAdvanced package, or Webficial Basic, before enabling Advanced; Composer packages declare a mutual conflict. Existing old configuration values are not migrated to the separate `js_launcher_advanced` configuration namespace. Back up the old package.
+**Upgrading from Advanced 2.2.2:** Version 2.2.0 is intentional, but Composer treats it as older than 2.2.2; explicitly select `2.2.0` and review the lock-file changes if deploying through Composer. Back up the database and current module first. Retain existing `js_launcher_advanced` settings, ACL assignments, preferences and optional sales lookup data. The old custom MySQL catalog-name indexes are retired. Their two derived tables are no longer declared; the compatibility whitelist allows Magento declarative schema to remove them during setup:upgrade. Review schema changes in a staging clone (including `bin/magento setup:upgrade --dry-run=1`) before production. Existing index state for retired catalog providers is ignored. No data is migrated from a separate Mage-OS or Basic module.
+
+For manual installation, replace the entire old `app/code/Webficial/LauncherAdvanced/` directory with the archive's `LauncherAdvanced/` directory, so `registration.php` is directly inside. Do not overlay the new files on old source; remove obsolete PHP classes and layout files by replacing the directory. Install only one launcher edition at a time. Composer package: `webficial/launcher-advanced`, version `2.2.0`.
 
 ```sh
-# Disable only the modules that are actually installed, before removing their files:
-# bin/magento module:disable JS_LauncherAdvanced
-# bin/magento module:disable JS_Launcher
-# bin/magento module:disable Webficial_Launcher
-# Then:
 bin/magento module:enable Webficial_LauncherAdvanced
 bin/magento setup:upgrade
 bin/magento setup:di:compile
@@ -23,31 +20,81 @@ bin/magento setup:static-content:deploy -f
 bin/magento cache:clean
 ```
 
-Use the normal deployment user/process. Re-login after ACL changes. Configure under Stores > Configuration > General > Webficial Advanced Launcher. No mandatory additional table, database index, search engine, cron, queue or initial index build is created. Missing indexes are reported, never silently replaced with a full-table scan.
+Use the normal deployment account and back up existing tables/configuration. Magento may remove tables owned by disabled modules on schema upgrades; use a staging clone and database backup. Re-login after granting or changing ACL resources. Settings are under Stores > Configuration > General > Webficial Launcher Advanced.
+
+## Configure OpenSearch catalog search (default)
+
+OpenSearch and both catalog name providers are ON by default for a fresh installation. Optional sales lookup tables remain OFF by default. Menu/configuration, native identifier lookup, favorites and recent searches work independently. An initial index build is required.
+
+1. Confirm Magento's catalog search engine is OpenSearch and cron is healthy.
+2. Open the **OpenSearch Catalog Search (Default)** configuration group. Enter a unique namespace such as `local-dev` (must be unique across installations using the same cluster). OpenSearch and Products/Categories default to Yes; disable unwanted entities. A blank namespace is deliberately rejected rather than risking a shared index collision. Ensure they are not Disabled under Search Settings.
+3. Save and run `bin/magento cache:clean config`.
+4. Set only the enabled indexers to Update by Schedule and populate them. Example: both enabled (omit the indexer you did not enable).
+
+```sh
+# Optional CLI alternative to the Admin namespace field; replace with YOUR unique environment name:
+# bin/magento config:set js_launcher_advanced/opensearch/namespace my-store-staging
+# bin/magento cache:clean config
+bin/magento indexer:set-mode schedule webficial_launcher_products webficial_launcher_categories
+bin/magento indexer:reindex webficial_launcher_products webficial_launcher_categories
+bin/magento webficial:launcher:opensearch:status
+bin/magento indexer:status webficial_launcher_products webficial_launcher_categories
+```
+
+If the products-only option is selected, omit categories. The native Index Management page displays both indexers. Keep Magento cron running. Use scheduled mode only; we intentionally do not call OpenSearch from product/category save events. On re-enable or namespace change, run a full rebuild before relying on search results. Leaving disabled indexers in scheduled mode can still produce Magento MView changelog rows; set their mode back to realtime (Update on Save) when disabled to remove subscriptions, e.g. `bin/magento indexer:set-mode realtime webficial_launcher_categories`. On Adobe Commerce Content Staging, also follow the versioned-catalog validation steps below.
+
+- **Fuzzy matching**: on by default when OpenSearch is enabled; controlled independently.
+- **Safe database fallback**: on by default. A missing/unavailable index, timeout or unsupported engine falls back to the existing bounded native lookup. Empty successful searches do not trigger fallback. A 15-second cache flag avoids repeated failing requests.
+- **Optional Sales Lookup Indexes**: separately controlled, off by default. Only order email and shipment tracking remain. No MySQL product/category lookup tables are created.
+- Exact product SKU/ID, category ID, order/invoice/shipment/credit memo IDs and guest order email remain database searches. No customer or sales data is copied to OpenSearch.
+- Product name and partial SKU matches include disabled/invisible products with default-store names. Category name and full path matching use store ID 0, omitting the invisible global category root. This release does not display indexed status or visibility badges.
+- ACL is checked before search and again by the catalog provider. Only bounded IDs and matching current values are accepted; deleted or renamed stale documents are suppressed. Magento generates the admin URL.
+
+### Index maintenance and safety
+
+The native indexers read primary-key batches of 500, track entity changes with MView, process individual bulk responses and retry through Magento's own failed batch handling. Category ancestor changes also refresh descendants. Full rebuilds create new physical generations, validate document counts, replay recorded changes made while building, and atomically publish the alias; concurrent changes after the replay are covered by subsequent scheduled indexing. The old alias remains live on build failure. Changes appear after scheduled indexing and OpenSearch refresh; no fixed freshness or latency is claimed.
+
+All names use `webficial_launcher_<namespace>_products` or `..._categories` aliases; physical names include a timestamp and random suffix. Previous/failed generations are retained intentionally for review; they use disk space. Inspect alias targets and cluster storage via approved OpenSearch administration tools. Remove only verified inactive Launcher Advanced generations under your own namespace, during an approved maintenance operation; never delete a currently active alias target or storefront indexes. There is no automated cleanup or rollback of physical generations in this release. Rebuild rather than swapping to a potentially stale generation.
+
+### Adobe Commerce Content Staging
+
+The catalog and CMS reads use native Magento collections when `Magento_Staging` is active. The collections join versioned EAV records on the platform's link field and select the current live interval, while documents and links keep the stable entity ID. Future versions are not included just because an update was scheduled. Website-restricted roles remain blocked from entity search on Commerce installations with AdminGws; this module does not implement record-level authorization for them.
+
+Launcher reuses a native CatalogStaging subscription when its configuration provides the correct business-ID mapping. If a compatible EAV subscription is unavailable, it omits only that attribute-table subscription rather than installing an invalid trigger. A Commerce-only cron job reconciles up to 500 logical IDs per enabled catalog provider per minute using a saved cursor. This also detects campaign start/end even when no entity write occurs. A large catalog may take a long time to sweep (one million active/logical IDs take at least about 2,000 minutes at this bound); stale hits are still live-verified and suppressed. For immediate campaign-wide discovery, run the enabled Launcher indexers after activation or expiry. This does not affect storefront indexers. Validate the installed Commerce release's staging collections, trigger subscriptions, and actual campaign activation/expiry before production.
+
+### Current compatibility boundaries
+
+- OpenSearch native client only; Elasticsearch and Smile ElasticSuite adapters are deferred.
+- Repeat the local audit checks on staging with your own ACLs, MView schedule and catalog size.
+- Authorized product/category lookups share one bounded multi-search request with independent group results. Separate cluster credentials are a future improvement.
+- Fuzzy matching is limited to names; no fuzzy sales identifiers. Product/category search uses spelling tolerance plus prefix matching, not unrestricted substring scans.
+- No code was copied from Vasileuski Admin Search; its publicly reviewed architecture inspired the native client resolver, indexers and compact documents. MIT license retained for the original Launcher.
 
 ## Navigation and UI
 
-Open the launcher using Ctrl+M (configurable) or the header button. Type a name, order number, SKU, email, menu or configuration label. Menu/configuration results appear immediately once the navigation metadata has loaded. Entity results appear automatically after the configured typing delay (300 ms by default). Use Up/Down and Enter to open a result; Ctrl/Command+Enter opens a new tab. Escape closes. No search button is required. The optional filter narrows results and automatically reruns the current query. Reopening resets the filter to All entities. Results are grouped, ranked and deduplicated by entity group and ID; selection is preserved when remote results arrive if that record is still in the list. The earlier header integration remains unchanged.
+Open the launcher using Ctrl+M (configurable) or the header button. Type a name, order number, SKU, email, menu or configuration label. Menu/configuration results appear immediately once the navigation metadata has loaded. Entity results appear automatically after the configured typing delay (300 ms by default). Use Up/Down and Enter to open a result; Ctrl/Command+Enter opens a new tab. Escape closes. No search button is required. The optional filter narrows results and automatically reruns the current query. Reopening resets the filter to All entities. Results are grouped, ranked and deduplicated by entity group and ID; selection is preserved when remote results arrive if that record is still in the list. The header button does not overlap bottom-of-page Admin action buttons.
 
 ### Configure search scope
 
-Stores > Configuration > General > Webficial Advanced Launcher > Search Settings. The settings apply to the entire installation, not an individual store view. Existing Options settings and paths are retained.
+Stores > Configuration > General > Webficial Launcher Advanced > Search Settings. The settings apply to the entire installation, not an individual store view. The configuration section is `js_launcher_advanced`.
 
 | Setting | Default / meaning |
 |---|---|
 | Automatic Entity Search | Yes. If No, All entities searches navigation only; explicit filters and prefixes still search records automatically. |
-| Orders, Customers, Products, Categories, CMS Pages | Automatic |
-| Invoices, Shipments, Credit Memos, CMS Blocks, Returns (RMA) | On demand |
+| Orders, Customers, Products, Categories, CMS Pages, Returns (RMA) | Automatic |
+| Invoices, Shipments, Credit Memos, CMS Blocks | On demand |
 | B2B Companies | Automatic when available |
 | Include related Invoices, Shipments, Credit Memos, Returns | Yes, independently configurable; only a unique exact order can expand. |
 | Search Delay (ms) | 300; bounded to 200–1000 |
 | Minimum Text Length | 3; bounded to 3–8 |
 
-**Automatic:** eligible providers participate in All entities search. **On demand:** search with a specific filter or prefix; related order lookup can still include this entity when enabled. **Disabled:** not shown in filters, not searched even via a manually submitted request, not returned as a related record. The two Commerce configuration groups appear only when their modules are enabled. ACL and Commerce restrictions are checked server-side before data retrieval. The system configuration cannot grant access to records. An orders-only user never queries customer, product or other denied providers. The existing restricted-role opt-in is still required.
+**Automatic:** eligible providers participate in All entities search. **On demand:** search with a specific filter or prefix; related order lookup can still include this entity when enabled. **Disabled:** not shown in filters, not searched even via a manually submitted request, not returned as a related record. The RMA and optional company settings appear only when their respective modules are enabled. ACL and Commerce restrictions are checked server-side before data retrieval. The system configuration cannot grant access to records. An orders-only user never queries customer, product or other denied providers. The existing restricted-role opt-in is still required.
 
 Examples: type `John Smith`, `Shoes` or `shipping` without a filter. `customer:John` searches the customer group, `product:ABC` the product group, `category:Shoes` the category group, `email:guest@example.com` orders by exact email, `invoice:123456` invoices (even on demand). Group aliases include `o:`, `p:`, `c:`, `cfg:`. Specific search modes remain available in the filter and by prefix; `customer-name:` and `customer-id:` still work. A complete email in All entities searches eligible automatic order/customer email providers. Numeric input prioritizes identifiers and IDs. General text prioritizes name/title providers and tries eligible exact identifiers. Unavailable modes remain safely skipped; All entities is not a promise of exhaustive results. A request has a soft 1.5-second provider scheduling budget, at most 20 remote results and 25 combined results; a slow query can exceed the budget, and later groups may be omitted. Narrow the filter when necessary. The browser invalidates stale requests and does not persist order or customer records.
 
-Menu and config section/group/field search uses stable IDs and default-scope deep links. Standard group/field highlighting is best effort for Magento's standard form DOM; hidden/cloned/custom-rendered fields may land at the section. Website/store-view-only settings are not indexed.
+Favorites and recent destinations are saved per Admin user. In the empty search view, compact Favorites and Recent panels scroll independently within the same 640px maximum-width popup. Alt+F toggles a favorite, Manage reorders favorites, and Clear history removes recent destinations. Left/Right moves between panels, Up/Down selects a row, Enter opens it. Enable, disable and set visible item counts independently in Launcher Preferences; default visible counts are five each and recent retention is 30 days. The stored destination is resolved again with current ACL, not a previously saved admin URL.
+
+Menu and config section/group/field search uses stable IDs and default-scope deep links. Search a full or partial configuration path such as `web/secure/base_url`, including explicit config_path overrides, to open the relevant section and highlight the field. Standard group/field highlighting is best effort for Magento's standard form DOM; hidden/cloned/custom-rendered fields may land at the section. Website/store-view-only settings are not indexed.
 
 ## Search capabilities and index requirements
 
@@ -70,10 +117,12 @@ Menu and config section/group/field search uses stable IDs and default-scope dee
 | `page-id:12`, `block-id:12` | CMS entity IDs | Primary key |
 | `page-title:Shipping Returns`, `block-title:Footer` | Indexed title prefix or native full-text search | Existing matching index required |
 | `customer-name:John Smith` | Customer grid name prefix or native full-text search | Existing matching index required |
-| `product-name:Classic Shirt` | Default-scope name word search | FULLTEXT(value), bounded native-key lookup, or prefix-only fallback |
-| `category-name:Shoes` | Default-scope name word search | FULLTEXT(value), bounded native-key lookup, or prefix-only fallback |
+| `product-name:Classic Shirt` | Default-scope name and partial SKU search | OpenSearch by default; bounded native fallback |
+| `category-name:Shoes` | Default-scope name and full path search | OpenSearch by default; bounded native fallback |
+| `rma:RMA00089` | Magento return increment ID | Native unique index |
+| `rma-id:89` | Magento return entity ID | Native primary key |
 
-Text modes now run automatically after the typing delay when their group is enabled. Native CMS/customer full-text indexes can include other fields, so a hit may match CMS content or another indexed field; stopwords/token length/language affect recall. Product and category name search matches words anywhere in the default admin store (store ID 0) name, including `Running short` → `Erika Running Short`. A single-column FULLTEXT(value) index is preferred when available; all query terms are required as word prefixes, subject to database tokenization and stopwords. Otherwise native unique (entity_id, attribute_id, store_id) keys are used to retrieve at most 5,000 product or 1,000 category names, after checking the entity count using a bounded primary-key query (cap + 1). All words must match at word starts, in any order; exact names and contiguous phrases rank higher. Larger catalogs retain indexed prefix-only search if available, with a visible limitation notice, or skip the provider if no suitable index exists. No unrestricted wildcard scan is used. This fallback reads names per search and should be benchmarked on staging. Optional FULLTEXT indexes cover all values in the EAV varchar table, not only names, so they may be expensive to build and maintain. No schema changes are automatic. Customer-grid name search may lag the source table. No arbitrary substring search or external search-engine integration is included in this release.
+With OpenSearch enabled, the catalog providers use its ranked, fuzzy and prefix search first. The following describes the optional database fallback on non-versioned Magento. On Adobe Commerce with Content Staging, the fallback uses native live-version collections and caps name search at 500 logical product IDs or 250 categories; larger groups require OpenSearch. It does not read the raw versioned EAV table via the Open Source join. Text modes run automatically after the typing delay when their group is enabled. Native CMS/customer full-text indexes can include other fields, so a hit may match CMS content or another indexed field; stopwords/token length/language affect recall. Product and category name search matches words anywhere in the default admin store (store ID 0) name, including `Running short` → `Erika Running Short`. A single-column FULLTEXT(value) index is preferred when available; all query terms are required as word prefixes, subject to database tokenization and stopwords. Otherwise native unique (entity_id, attribute_id, store_id) keys are used to retrieve at most 5,000 product or 1,000 category names, after checking the entity count using a bounded primary-key query (cap + 1). All words must match at word starts, in any order; exact names and contiguous phrases rank higher. Larger catalogs retain indexed prefix-only search if available, with a visible limitation notice, or skip the provider if no suitable index exists. No unrestricted wildcard scan is used. This fallback reads names per search and should be benchmarked on staging. Optional FULLTEXT indexes cover all values in the EAV varchar table, not only names, so they may be expensive to build and maintain. No search-source schema changes are automatic. Customer-grid name search may lag the source table. No arbitrary substring search is included in the database provider. The default OpenSearch catalog integration is described above.
 
 ## Search architecture and scaling
 
@@ -81,26 +130,75 @@ Text modes now run automatically after the typing delay when their group is enab
 - Exact match first; optional literal, escaped prefix fallback only for selected entity types. Identifier strings keep leading zeros. Table names use ResourceConnection (table prefixes supported), columns/routes are allowlisted, user values are bound parameters.
 - Magento adapter index metadata is checked before searching. A leading BTREE index is required for identifiers, or an appropriate native FULLTEXT/composite index for text modes. The chosen BTREE is forced. Index inspection uses Magento's native DDL metadata cache when available. The code requests MySQL optimizer statement limits (750 ms identifier / 1000 ms text); these hints are not guaranteed to apply on MariaDB or all configurations. `LIMIT` bounds returned rows, not necessarily rows examined, so verify with EXPLAIN and load tests.
 - All entities selects automatic groups only, then routes numeric, email and general text queries to relevant authorized providers. Name/title searches are now included in general-text routing. Each exact provider returns at most 5 rows (Orders by email: 10); selected prefix/text search at most 10. A single exact order match expands up to 3 invoices, 3 shipments, 3 credit memos and, when eligible, 3 RMAs using the indexed internal order ID. Ambiguous orders across stores are not expanded automatically. Results are intentionally capped, not exhaustive.
-- Search is a read-only Admin POST endpoint with form key and non-cacheable responses. Current-session Admin URLs are generated on demand. Per-provider failures are isolated. No external AI, Redis, OpenSearch or customer-data export. Keep debug SQL/request-body logging disabled or appropriately redacted.
+- Search is a read-only Admin POST endpoint with form key and non-cacheable responses. Current-session Admin URLs are generated on demand. Per-provider failures are isolated. No external AI, Redis or customer-data export; OpenSearch contains catalog metadata only. Keep debug SQL/request-body logging disabled or appropriately redacted.
 
 ## Optional database indexes
 
-See `docs/index-checks.sql` for read-only index checks and **commented** examples of optional DDL. Never run DDL blindly on large live tables. Inspect existing indexes, collations, key lengths, table prefixes, replication and disk capacity. Deploy missing indexes through a separate reviewed migration or declarative-schema companion module according to your site's deployment practices. No DDL is executed by this package. An index added externally may require cleaning Magento's DDL cache before it is recognized.
+The module does not alter Magento's core search-source tables or install additional indexes on them. It checks available indexes before running a lookup and skips unsupported expensive searches. The module's own preferences and optional lookup tables are created by `setup:upgrade`.
 
-For high-concurrency or fuzzy/multiword catalog searches, a separate optional OpenSearch adapter is a sensible future extension. It is not implemented here. The current architecture deliberately prioritizes reliable structured lookups rather than an eventually consistent duplicate index.
+If investigating a missing or slow lookup, inspect existing indexes with MySQL/MariaDB `SHOW INDEX` and inspect the query execution plan with `EXPLAIN` on staging, using representative data. Review table prefixes, collations, key lengths, write overhead, disk space and replication before introducing separately managed indexes. Clean the relevant Magento database metadata cache after any externally deployed index changes. Never add duplicate indexes or run unreviewed schema changes on large production tables.
 
-## Security / Commerce limitations
+For large catalogs use the default OpenSearch backend rather than adding full-text (FULLTEXT) indexes to Magento entity-attribute-value (EAV) tables. Sales IDs and RMA remain native, immediately current lookups.
 
-Entity search defaults to full-access Admin roles only. Restricted roles can be explicitly enabled in settings on Open Source, but must also have `Webficial_LauncherAdvanced::use`, `Webficial_LauncherAdvanced::entity_search` and each target entity ACL. CMS page searches require the native CMS page edit permission. Direct SQL bypasses repository/collection plugins. Do not enable restricted-role search if any third-party record-level or store restrictions apply unless a suitable authorization adapter has been implemented and validated. Commerce GWS-restricted roles are blocked even if the opt-in is enabled. When Magento_Staging is active, direct catalog/CMS entity searches are disabled to avoid returning versioned records incorrectly. Commerce-specific archives and custom storage adapters are not covered. Basic navigation remains available to authorized users. Test role behavior independently before production.
+## Optional sales lookup indexes
+
+### Configure and build the indexes
+
+Go to **Stores > Configuration > General > Webficial Launcher Advanced > Optional Sales Lookup Indexes**.
+
+- All custom sales indexing switches default to No. Set Enable Custom Indexing to Yes, then enable only the providers you need: order email or shipment tracking.
+- Keep the matching entity in Search Settings on Automatic or On demand. The launcher and entity search must also be enabled.
+- Save configuration and clean the configuration cache. The tables are created at installation but remain empty until their providers are enabled.
+- Build only enabled providers. Example for order email alone:
+
+```sh
+bin/magento cache:clean config
+bin/magento webficial:launcher:index --rebuild --type=email
+bin/magento webficial:launcher:index --status
+```
+
+Expected when email is ready and tracking is disabled:
+
+```text
+email: ready, cursor 0
+track: disabled
+```
+
+Rebuild all enabled providers with `bin/magento webficial:launcher:index --rebuild`. Resume an interrupted pass without `--rebuild`. Inspect a single provider with `bin/magento webficial:launcher:index --status --type=email`. Valid types are `email` and `track`. Explicitly requesting a disabled provider is skipped with a nonzero exit status.
+
+Once ready, the custom table is used automatically. Before readiness or when disabled, the module uses the guarded native lookup if a suitable index exists; it does not perform expensive table scans. The master switch off stops population by both the command line and scheduled jobs.
+
+### Why use separate tables?
+
+In the reviewed native Magento schema, order email and shipment tracking number lack dedicated leading indexes. Two module-owned lookup tables and one synchronization state table provide optional fast lookups without changing the core sales tables. Shipment tracking resolves the live shipment using its tracking row ID. Live source-record predicates validate matches and prevent stale deleted or renamed rows from appearing. Existing access-control checks still apply. Catalog names are indexed separately in OpenSearch, with no custom SQL product/category name lookup tables.
+
+### Synchronization, freshness and privacy
+
+The `webficial_launcher_sync` job runs every minute and processes at most five batches of 1,000 IDs per enabled provider. It walks primary-key ranges, reconciles deleted rows and updates only changed values, committing data and progress together. Manual and scheduled builds share a lock to prevent overlap.
+
+This is a bounded periodic reconciliation, not instant event-driven indexing. At the maximum scheduled throughput, a pass over one million source rows takes at least about 200 minutes; ten million takes at least about 2,000 minutes. Actual durations may be longer. Run a full rebuild off peak after large imports or re-enabling a provider. A ready status indicates a completed initial pass, not guaranteed freshness of every record; a nonzero cursor can be normal during later reconciliation. The rebuild option resets readiness and progress without truncating the lookup table.
+
+Disabling a provider stops new searches and population through that index; existing rows are not automatically deleted. Rebuild when re-enabling to avoid missing records. Guest and registered order emails are copied only into the opted-in email table; include that table in your access, backup, retention and deletion procedures. Deleted source data is reconciled on a later scheduled pass. Disabling indexing does not erase retained values.
+
+Do not remove native Magento indexes. Any separately installed indexes must be managed independently; disabling these optional providers restores guarded native search and leaves bookmarks and recent history intact.
+
+## Security and compatibility limitations
+
+Entity search defaults to full-access Admin roles only. Restricted roles can be explicitly enabled in settings on Magento, but must also have `Webficial_LauncherAdvanced::use`, `Webficial_LauncherAdvanced::entity_search` and each target entity ACL. CMS page searches require the native CMS page edit permission. Direct SQL bypasses repository/collection plugins. Do not enable restricted-role search if any third-party record-level or store restrictions apply unless a suitable authorization adapter has been implemented and validated. Commerce GWS-restricted roles are blocked even if the opt-in is enabled. When Magento_Staging is active, catalog and CMS searches use native current-version collections instead of assuming entity_id is the EAV link field. The full access requirement on AdminGws installations remains intentionally conservative. Commerce-specific archives and custom storage adapters are not covered. Basic navigation remains available to authorized users. Test role behavior independently before production.
 
 ## Tests included
 
 ```sh
 node Test/search.test.cjs
+node Test/preferences.test.cjs
 php Test/indexed-lookup.test.php
+php Test/custom-index.test.php
+php Test/preferences.test.php
+php Test/opensearch.test.php
+php Test/versioned-read.test.php
 ```
 
-The Node test covers 12 local and combined ranking/deduplication cases. The PHP CLI harness uses isolated test doubles (no Magento bootstrap, no database) and covers 60 checks: exact lookup, leading zeros, index metadata, wildcard escaping, caps, missing indexes, related records, full-text term sanitization and ACL handling. Do not load the standalone test PHP file via Magento; execute directly from CLI. The PHP, PHTML and JavaScript files pass syntax checks. Check Admin AJAX, browser behavior, database query plans and performance on staging.
+The JavaScript tests cover navigation ranking, deduplication, preferences and keyboard behavior. PHP CLI tests use isolated doubles and cover native/catalog lookup, ACL, custom indexes, rebuild alias safety, incremental batch deletion, multi-search permissions, fallback and descendant-path refresh. Run these files directly from CLI only. PHP syntax and standalone tests do not establish live Magento/OpenSearch compatibility. Check Admin AJAX, browser behavior, database query plans, MView triggers/changelogs, and search performance on staging.
 
 ## Staging acceptance checklist
 
@@ -111,95 +209,77 @@ The Node test covers 12 local and combined ranking/deduplication cases. The PHP 
 5. Inspect SQL using EXPLAIN on production-like data; confirm leading indexes and bounded rows examined, especially miss and prefix cases. Test unavailable indexes, full-text searches and DB timeouts. Verify no slow-query regression to storefront/checkout.
 6. Benchmark p50/p95/p99 under realistic concurrency at representative table sizes (1M and 10M records), with cold/warm caches and simultaneous order placement. Measure entire Magento request latency, not just SQL.
 
-## Rollback
+### Catalog and optional index acceptance
 
-Disable Webficial_LauncherAdvanced, enable only the previous edition as needed, then run the normal deployment and clean caches. Optional indexes installed separately must be managed separately. This package does not create custom application database tables or indexes.
+- Confirm a fresh installation has empty favorites/history (existing Advanced preferences should be retained on an upgrade) and empty optional sales lookup tables; OpenSearch and its product/category groups default to enabled, but require a unique namespace and initial build. Verify independent aliases and that only the four module-owned tables are declared.
+- Enable only Products and build the product index; Categories must remain disabled. Enable and build Categories separately. Test `Running short`, `run sho` and `Runing Short`, exact SKU, disabled and non-visible products, and category breadcrumbs. Verify that only authorized groups are searched.
+- Create, rename and delete products/categories; run the normal index cron group, not just full reindex. Rename or move a parent category and check descendant paths. Import more than 6,000 changed products and verify coverage rather than only the first page.
+- Rebuild while searching and changing catalog records. Confirm the prior active alias stays usable until a complete generation is published. Compare document counts against eligible source records. On disposable staging, simulate connection and individual bulk-item failures; confirm retries, retained active generation and sanitized errors.
+- Disable one catalog provider and return its indexer to Update on Save; ensure the other provider continues working independently. Rebuild when re-enabling.
+- Test the optional sales indexes separately and together. Check initial build, interruption/resume, bulk imports, updates, deletions, disabled providers and ready status; confirm disabled providers do not populate. Verify guest email and tracking results against live source records.
+- On Commerce, create scheduled product/category/CMS changes; test live versions before activation, after activation and after expiry, run the Launcher indexer and check bounded reconciliation. Verify only compatible MView subscriptions and stable IDs appear in changelogs.
+- Test RMA number, internal ID and related order; test order-only, return-only and combined permissions. Disable the native RMA module or search group and verify the filter, results and saved destinations disappear. Verify leading indexes for increment ID, entity ID and order ID.
+- Measure index build/update duration, database and search engine memory, disk, CPU (central processing unit), shard allocation, storefront response times, checkout latency and index backlog under representative load. One primary shard is configured per physical OpenSearch index; tune only after measurement. Keep namespaces isolated between installations, and never delete an active alias target or storefront index.
 
-## 2.0.2 ACL hardening
+## Disable or remove the module
 
-Entity search requires both launcher permissions and the corresponding native entity ACL at the service boundary. Explicit unauthorized search modes return HTTP 403 before querying. The dropdown continues to use the same server-side allowlist; related sales records are checked individually. An orders-only role sees only the Orders group and its permitted specific search modes (plus navigation and All entities), provided Orders is not disabled. Optional indexes still apply. Restricted-role search remains opt-in; never enable it where custom row-level restrictions are not covered. Re-login after role changes. Added orders-only tests for dropdown, automatic and explicit searches, and denied modes.
+Disable Webficial_LauncherAdvanced and follow your normal deployment process. Back up the database and review the declarative-schema changes before running setup:upgrade, since removal can drop the module-owned tables. Optional indexes installed separately must be managed separately.
 
-## 2.0.3 Header trigger
+## Adobe Commerce RMA support (Enterprise / Cloud)
 
-The fixed bottom-right trigger has been removed. A separate ACL-gated trigger block is rendered in the native theme’s `header.inner.right` action container, after the existing controls; the modal remains in `before.body.end`. The trigger uses normal document flow, a neutral border, a local SVG icon and the configured shortcut. It is compact on smaller viewports. The shortcut and click action avoid opening a second launcher over an existing visible Magento popup or slide modal.
+The optional native module `Magento_Rma` is supplied by `magento/module-rma`. When enabled, Launcher reads the native edit controller's declared `ADMIN_RESOURCE` from the installed `Magento_Rma` module in addition to both launcher permissions and the configured search mode. Returns appears in the dropdown only for authorized users. The global role gates still apply. On installations with Magento_AdminGws, entity search remains full-access-only; on other installations, opt in for restricted roles only after verifying custom row-level restrictions. Access to orders alone does not imply RMA access. Access to RMA alone allows direct RMA lookup, not orders.
 
-In Stores > Configuration > General > Webficial Advanced Launcher > Options, set **Launcher Button Placement** to **Admin Header** (default) or **Keyboard Shortcut Only**. Native Global Search is intentionally retained in both modes; replacement is deferred. Custom Admin themes may need layout or CSS adjustments. If a theme omits the header container, use the keyboard shortcut. Verify header alignment, focus restoration, modal stacking, restricted roles and placement settings in staging. No search backend or ACL changes are included.
+- Type a return number such as `RMA00089` in All entities or pick Returns (RMA). The explicit prefix `rma:RMA00089` supports exact and indexed prefix matches.
+- Use `rma-id:89` for the internal numeric ID. Both go to the native Admin action `adminhtml/rma/edit/id/89` using Magento's signed URL builder.
+- With orders and returns permissions, a unique exact order match can include up to three related RMAs when Include related Returns is enabled. On demand mode permits related expansion; Disabled mode does not.
+- Source: `magento_rma`, its unique `increment_id`, primary `entity_id` and B-tree `order_id`. No RMA copying or additional indexes. Order entity ID, status and store ID are shown when present. No customer information is fetched from the RMA table.
+- Missing or disabled Magento_Rma, unexpected controller ACL or missing lookup index fails closed. Magento Open Source installations without the native Commerce module hide all RMA controls and queries. Mage-OS RMA tables and routes are not used.
 
-## 2.0.4 — optional Adobe Commerce entity adapters (staging validation required)
+Confirm the installed RMA destination and permissions in a signed-in Admin session before deployment.
 
-No Adobe Commerce package is required by Composer. On Magento Open Source these modes are hidden. On traditional Adobe Commerce (on-premises or Cloud infrastructure), the launcher checks that the corresponding module is enabled and its destination controller exists with a module-specific ADMIN_RESOURCE constant, then checks that resource using Magento authorization. The optional modes are deliberately limited to full-access administrators until record-level restrictions are supported. A missing controller or unexpected ACL hides the mode. The existing GWS and Content Staging guards remain in place.
+## Module identifiers and upgrade data
 
-| Mode | Example | Source | Lookup |
-|---|---|---|---|
-| Returns (RMA) | `rma:000000089` | magento_rma | increment_id, exact then explicit prefix |
-| RMA ID | `rma-id:89` | magento_rma | entity_id, exact |
-| Company ID | `company-id:77` | company | entity_id, exact |
-| Company Name | `company-name:Example` | company | company_name, exact then explicit prefix |
+- Magento module: `Webficial_LauncherAdvanced`.
+- Composer package: `webficial/launcher-advanced`, version 2.2.0.
+- Configuration section: `js_launcher_advanced`. New installations use defaults in `etc/config.xml`; existing Advanced settings remain in place.
+- Admin request route: `jslauncheradvanced`.
+- Preference and lookup tables, cron job, lock, native catalog indexer and materialized view identifiers, and OpenSearch aliases use the `webficial_launcher_` prefix.
+- Module-specific Admin access-control resources: `Webficial_LauncherAdvanced::use`, `Webficial_LauncherAdvanced::entity_search`, and `Webficial_LauncherAdvanced::system_config`.
 
-RMA participates in automatic identifier search if its group is set to Automatic, and in related records of a uniquely matched order when enabled. Related RMA queries use order_id and have a three-result limit, subject to the common global cap and time budget. Company name and RMA identifiers/order relationships require suitable existing leading indexes; no schema changes or unindexed fallback are performed. Test on the exact installed Commerce/B2B version: the proprietary source was not supplied, so route parameters, table columns, controller ACLs, query plans and live UI remain unverified. The tests use simulated controller classes, not Adobe code. If a mode is unavailable, inspect module status and the destination controller ACL before enabling or modifying anything. Do not relax the full-access or staging guards to work around compatibility issues.
+Do not run another Launcher edition simultaneously. Advanced's existing preferences, sales lookup tables and configuration keys remain in place. Old SQL catalog lookup configuration values have no effect; the compatibility whitelist allows removal of the old derived catalog tables (see the upgrade note). Build the new OpenSearch indexes; they are independent of all storefront indexes. No sales/customer data is exported to OpenSearch.
 
-Negotiable quotes, purchase orders, shared catalogs, gift cards, reward history and staged catalog/CMS entity searches are not implemented by this release. Gift card codes should not be returned as search result labels. Additional providers need verified admin routes, permissions, schema and record-level restrictions. Navigation to permitted Commerce menus/configuration is still available independently. Adobe Commerce as a Cloud Service (SaaS) is not supported by this PHP module.
+### Troubleshooting
 
-Staging acceptance: confirm each dropdown mode with B2B/RMA enabled and disabled; compare routes with native Admin links; search exact RMA and company IDs; test indexed related returns; deny destination ACL and test direct requests; confirm GWS restricted roles cannot retrieve rows; inspect EXPLAIN and confirm Open Source installation and DI compilation.
+- If Ctrl+M does nothing, check the global enable flag, Use Launcher permission, shortcut key codes, modal state and deployed RequireJS files. The supported modifiers are Ctrl, Alt and Command with a letter. Header visibility is independent.
+- For missing groups check Search Entities, destination ACLs and the group mode. Automatic search starts after 300 ms by default. The minimum counts Unicode characters. Numeric IDs can be submitted explicitly. Queries are limited to 128 UTF-8 bytes.
+- For missing email and tracking matches run the sales status command first. Without suitable native keys or ready optional tables, these lookups decline to scan. Review the synchronization and privacy guidance in Optional sales lookup indexes above before enabling either copy.
+- For missing catalog text results check scheduled mode, namespace, active generation, cluster health, disk and heap. Inspect sanitized exception classes in the application log. A failing provider may stay in cooldown for 15 seconds. SQL fallback has different ranking and coverage. After a failed replay, check changelog retention and retry a full build off peak. Keep every active alias target.
+- Recent history stores selected references. Expired entries disappear from reads and are pruned during later preference writes. Disabling history does not immediately purge data. Keep restricted roles disabled if store or row restrictions are enforced outside native ACL.
+- Debounce and query limits do not enforce a per-user request quota. Monitor the Admin routes, restrict access and size request limits for normal keyboard use.
 
-## 2.0.5 — Guest and registered order email search
+### Additional checks
 
-Select **Orders by email** under Specific searches (or select Orders), or enter `email:guest@example.com`. Guest orders have no customer entity ID, but their order still stores `sales_order.customer_email`. Both guest and registered orders use the same exact bound lookup, without joining `customer_entity` or requiring Customer ACL. The Orders ACL and both launcher ACLs are required. A bare complete email in All entities checks orders first, then customer email only if authorized and the corresponding groups are Automatic; explicit Orders by email runs just the order lookup and never expands related sales records. Results show order status, stored placement time (UTC), store/internal ID and Guest/Registered flag. Up to 10 results are sorted by descending entity ID, usually newest first (not guaranteed chronological for imported data). No partial email wildcard is used.
+From the application root run the following in a development checkout. The DOM test uses isolated development packages.
 
-**Required index:** existing full-column B-tree on `(customer_email)` (InnoDB primary key extension) or `(customer_email, entity_id, ...)` is reused, preferring the explicit composite. Other email-leading composites with intervening columns are refused because sorting them can be costly. Verify `SHOW INDEX` and `EXPLAIN` in staging: the adapter metadata does not expose all physical index properties, and index presence alone does not guarantee a cheap plan. Use `docs/index-checks.sql`. An unavailable index now gives a specific actionable message; database errors get a separate message.
+```sh
+module=app/code/Webficial/LauncherAdvanced
+vendor/bin/phpunit --no-configuration --do-not-cache-result --bootstrap app/bootstrap.php "$module/Test/Unit"
+vendor/bin/phpcs --standard=Magento2 "$module"
+tools=$(mktemp -d)
+npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund jsdom@26 jquery@3
+NODE_PATH="$tools/node_modules" node "$module/Test/launcher.dom.cjs"
+# Optional browser-based corner regression check (isolated fixture).
+npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund less@4 playwright
+"$tools/node_modules/.bin/playwright" install chromium --only-shell
+NODE_PATH="$tools/node_modules" node "$module/Test/modal-corners.browser.cjs"
+```
 
-**Enable the search if the index is missing:** deploy an approved migration adding `SALES_ORDER_CUSTOMER_EMAIL_ENTITY_ID (customer_email, entity_id)` or use the separately supplied optional `Webficial_LauncherEmailIndex` declarative-schema companion. Do not install the companion if an equivalent usable index already exists. Never run the DDL blindly on a large live table. Use the site's approved deployment process, especially Commerce Cloud. After manual DDL, refresh Magento database metadata (`bin/magento cache:clean db_ddl` if present; otherwise `bin/magento cache:clean`) and retry. The main package creates no indexes automatically. No OpenSearch, cron or reindex is required.
+Keep diagnostic artifacts outside publicly served directories. Capture a fresh technical audit and performance baseline for this release in your Magento environment.
 
-Staging checks: guest and registered orders, changed historical email, deleted customer, no matches, latest ID ordering, ACL with order-only roles, missing-index notice, EXPLAIN with existing and proposed indexes, and concurrent checkout. The included PHP and Node checks are isolated, not live database tests.
+### Verify coverage after imports or downtime
 
-## Vendor rename and upgrade
+A Ready indexer and zero backlog describe the scheduler. They do not establish catalog coverage. Run both status commands above. Compare the active product document count with live products having a nonblank store 0 name. Check a sample of recently imported SKUs by name and by exact SKU. A working SQL identifier lookup can hide a stale name index. For categories exclude the invisible root and malformed paths. Check that changelog capture was active during imports and that failed batches were retried.
 
-The previous JS module is a different Magento module identity. Back up code, database and deployment configuration. Disable the old `JS_Launcher` or `JS_LauncherAdvanced` (only those installed), remove its old package/directory, and enable the corresponding `Webficial_` module before normal deployment. Do not run both old and new editions. Existing `js_launcher` / `js_launcher_advanced` configuration paths are intentionally preserved; recreate ACL grants for the new `Webficial_` resource IDs and log in again. Update any custom layout/DI references. The original MIT copyright notice remains intact.
+If coverage differs, preserve the old alias target and check available disk for another complete generation. Schedule the affected Launcher rebuild off peak using the commands above, then repeat the counts and probes. Review cluster CPU and replica allocation before increasing throughput. Previous generations remain on disk. Do not remove a target while investigating. After processing resumes, allow for both the cron interval and the engine refresh interval.
 
-The launcher trigger is a direct child of Magento’s `header.inner.right` (`.page-header-actions`) container, not the outer header. This puts it in the same float formatting context as native search, notifications and the account menu. It uses the native action height, without fixed positioning. The shortcut is hidden at widths up to 1600px, and the label at widths up to 1300px; the accessible name and tooltip remain. Customized themes that omit this container can still use the keyboard shortcut. Choose Admin Header or Keyboard Shortcut Only in configuration. Test alignment at normal and compact widths, including with native Global Search disabled by ACL.
-
-## 2.0.7 — Header alignment correction
-
-The previous version placed the trigger outside the native right-hand header column. This release corrects the layout container and reserves more space for native controls at narrower viewport widths. No search, ACL, database schema or configuration path changes. After updating, redeploy Admin static assets and hard-refresh the browser.
-
-## 2.1.0 — Automatic search and entity configuration
-
-Adds group-level merchant controls, automatic text search, automatic filter changes, grouped results, combined ranking, stable selection, duplicate removal, and a bounded small-category fallback. No new database schema or mandatory indexes. Native Magento DDL metadata caching is retained; a separate readiness dashboard, persistent capability cache, profile presets, recent items/favorites and staging-aware Commerce catalog adapters remain future improvements.
-
-### Acceptance checks for this release
-
-- All entities + customer name, category name, SKU, order number and guest email; no button click.
-- Change filter after typing and confirm search runs automatically; close/reopen and confirm All entities.
-- Set Customers to On demand: bare names should not query Customers; explicit customer filter should. Disable Customers: neither filter nor direct AJAX should work.
-- Configure only Orders and test an orders-only user; confirm no other entity data queries, even for related records.
-- Disable Include related Invoices and confirm no invoice query. Set Invoices Disabled and confirm the related checkbox cannot override it.
-- Test category fallback on small tree, larger tree and missing native unique key. Check EXPLAIN and load impact.
-- Test rapid typing and navigation arrival while remote results are pending; verify old results cannot overwrite new ones.
-- Verify keyboard selection stays on the same record when remote results arrive, if still present; verify tab/new-tab actions and modal focus.
-- Test real Magento DI compilation, XML validation, Admin ACL, Commerce restrictions, UI and production-size database latency before release.
-
-## 2.1.1 — Product and category word search
-
-Search for `Running short`, `short run` or `category:Shoes` without needing the beginning of the name. Existing ACL, staging restrictions, result limits and automatic entity settings remain unchanged. See `docs/index-checks.sql` for optional full-text index examples. Test on staging with the actual database engine and catalog size.
-
-## 2.1.2 — Menu-first search ranking
-
-Matching menu entries always rank first, followed by configuration entries and matching entity records. Text relevance remains the ordering rule within each tier. Explicit filters still restrict the search. Priority is applied before result limits and again when asynchronous entity results merge. No database or ACL changes.
-
-## 2.1.3 — Category breadcrumbs
-
-Category name and ID search results display the default-store category path and entity ID, e.g. `Default Category › Men › Shoes · ID: 42`. The invisible global root is omitted. After ranking and limiting results, two batched indexed reads retrieve paths and ancestor names; no additional schema, per-category queries or persistent cache is required. Missing ancestor names use category IDs; if the native indexes or path lookup are unavailable, the original result remains usable. Existing category ACL and Commerce staging restrictions are unchanged. Paths reflect store ID 0, not translated store-view labels.
-
-
-## 2.1.4 — Configuration path search
-
-Paste a configuration path such as `general/store_information/name` into All entities, or use
-`cfg:general/store_information/name` to search configuration only. Field results display their
-effective configuration path under the existing Admin breadcrumb. An exact path ranks first
-within configuration results; menu priority is unchanged. Partial paths also match.
-Fields declaring a custom `config_path` in system.xml can be found by either their storage
-path or their Admin structure path. Links always use the actual Admin section and field
-anchor, not the storage path, to open and highlight the correct field where Magento uses
-standard form markup. Existing visibility, section ACL and default-scope restrictions
-remain in force. No configuration values are retrieved and no database indexes are added.
-Category breadcrumbs from 2.1.3 remain available for category name and ID searches.
+The search action rejects NUL bytes and enforces the byte limit before trimming. Bulk writes require the expected item ID, generation and integer status in every receipt. An incomplete receipt fails the batch. Check adapter compatibility if the failure repeats. A malformed multi-search entry affects only its own provider.

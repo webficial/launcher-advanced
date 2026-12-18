@@ -7,6 +7,7 @@ use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Module\Manager;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 
+/** Enforce installation, role and destination permissions before providers access data. */
 class Access
 {
     /**
@@ -28,9 +29,16 @@ class Access
      */
     public function types(): array
     {
+        // Check shared role gates once per enumeration. Never cache grants across users.
+        if (!$this->canSearch()) {
+            return [];
+        }
         $types = [];
+        $modes = [];
         foreach (Definitions::MAP as $type => $definition) {
-            if ($this->mode($this->group($type)) !== 'off' && $this->allowsType($type, $definition['acl'])) {
+            $group = $this->group($type);
+            $modes[$group] ??= $this->mode($group);
+            if ($modes[$group] !== 'off' && $this->allowsType($type, $definition['acl'])) {
                 $types[$type] = $this->translateType($type);
             }
         }
@@ -181,7 +189,7 @@ class Access
     }
 
     /**
-     * Resolve optional Commerce permissions before checking access to a provider.
+     * Resolve optional module permissions before checking access to a provider.
      *
      * @param string $type
      * @param string $acl
@@ -190,8 +198,10 @@ class Access
     {
         if (isset(Definitions::OPTIONAL[$type])) {
             [$module, $controller] = Definitions::OPTIONAL[$type];
-            // Proprietary entity row restrictions have not been reproduced: full access only.
-            if (!$this->modules->isEnabled($module) || !$this->auth->isAllowed('Magento_Backend::all')) {
+            // Native Commerce RMA uses its destination ACL; company lookup remains full-access only.
+            if (!$this->modules->isEnabled($module) ||
+                ($module === 'Magento_Company' && !$this->auth->isAllowed('Magento_Backend::all'))
+            ) {
                 return false;
             }
             try {
@@ -206,7 +216,7 @@ class Access
                 return false;
             }
         }
-        return $this->allows($acl);
+        return $this->allowsDestination($acl);
     }
 
     /**
@@ -216,20 +226,30 @@ class Access
      */
     public function allows(string $acl): bool
     {
-        // Direct SQL cannot safely reproduce Commerce website restrictions or custom ACL plugins.
-        // Fail closed for restricted roles on Commerce GWS; custom row restrictions require an adapter.
-        if ($this->modules->isEnabled('Magento_Staging') &&
-            (str_starts_with($acl, 'Magento_Catalog::') || str_starts_with($acl, 'Magento_Cms::'))
-        ) {
-            return false; // Versioned catalog/CMS data needs a staging-aware adapter.
-        }
+        return $this->canSearch() && $this->allowsDestination($acl);
+    }
+
+    /**
+     * Apply global gates even when callers request one provider directly.
+     */
+    private function canSearch(): bool
+    {
         return $this->config->isSetFlag('js_launcher_advanced/options/enabled') &&
             $this->auth->isAllowed('Webficial_LauncherAdvanced::use') &&
             $this->config->isSetFlag('js_launcher_advanced/options/entity_search_enabled') &&
             ($this->auth->isAllowed('Magento_Backend::all') ||
                 $this->config->isSetFlag('js_launcher_advanced/options/allow_restricted_roles')) &&
             $this->auth->isAllowed('Webficial_LauncherAdvanced::entity_search') &&
-            $this->auth->isAllowed($acl) &&
             (!$this->modules->isEnabled('Magento_AdminGws') || $this->auth->isAllowed('Magento_Backend::all'));
+    }
+
+    /**
+     * Check the resolved destination ACL; versioned reads use native collections.
+     *
+     * @param string $acl
+     */
+    private function allowsDestination(string $acl): bool
+    {
+        return $this->auth->isAllowed($acl);
     }
 }

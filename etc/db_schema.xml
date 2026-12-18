@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="webficial_launcher_user_item" resource="default" engine="innodb" comment="Launcher User Destinations">
+        <column xsi:type="int" name="item_id" unsigned="true" nullable="false" identity="true" comment="Item ID"/>
+        <column xsi:type="int" name="user_id" unsigned="true" nullable="false" comment="Admin User ID"/>
+        <column xsi:type="varchar" name="item_type" length="24" nullable="false" comment="Destination Type"/>
+        <column xsi:type="varchar" name="reference_key" length="255" nullable="false" comment="Destination Reference"/>
+        <column xsi:type="varchar" name="context_key" length="32" nullable="false" default="" comment="Scope Context"/>
+        <column xsi:type="smallint" name="is_favorite" unsigned="true" nullable="false" default="0" comment="Favorite"/>
+        <column xsi:type="int" name="sort_order" unsigned="true" nullable="false" default="0" comment="Favorite Position"/>
+        <column xsi:type="datetime" name="last_accessed_at" nullable="true" comment="Last Selected UTC"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Created"/>
+        <column xsi:type="timestamp" name="updated_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="true" comment="Updated"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="item_id"/></constraint>
+        <constraint xsi:type="unique" referenceId="WEBFICIAL_LAUNCHER_USER_DESTINATION">
+            <column name="user_id"/><column name="item_type"/><column name="reference_key"/><column name="context_key"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="WEBFICIAL_LAUNCHER_USER_ADMIN"
+                    table="webficial_launcher_user_item" column="user_id"
+                    referenceTable="admin_user" referenceColumn="user_id" onDelete="CASCADE"/>
+        <index referenceId="WEBFICIAL_LAUNCHER_USER_FAVORITE" indexType="btree">
+            <column name="user_id"/><column name="is_favorite"/><column name="sort_order"/>
+        </index>
+        <index referenceId="WEBFICIAL_LAUNCHER_USER_RECENT" indexType="btree">
+            <column name="user_id"/><column name="last_accessed_at"/><column name="item_id"/>
+        </index>
+    </table>
+    <table name="webficial_launcher_order_email" resource="default" engine="innodb" comment="Launcher order_email lookup">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" comment="Source ID"/>
+        <column xsi:type="varchar" name="customer_email" length="255" nullable="false" comment="Search value"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="entity_id"/></constraint>
+        <index referenceId="WEBFICIAL_LAUNCHER_ORDER_EMAIL_LOOKUP" indexType="btree"><column name="customer_email"/></index>
+    </table>
+    <table name="webficial_launcher_track" resource="default" engine="innodb" comment="Launcher track lookup">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" comment="Source ID"/>
+        <column xsi:type="varchar" name="track_number" length="255" nullable="false" comment="Search value"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="entity_id"/></constraint>
+        <index referenceId="WEBFICIAL_LAUNCHER_TRACK_LOOKUP" indexType="btree"><column name="track_number"/></index>
+    </table>
+    <table name="webficial_launcher_index_state" resource="default" engine="innodb" comment="Launcher synchronization state">
+        <column xsi:type="varchar" name="type" length="32" nullable="false" comment="Provider"/>
+        <column xsi:type="int" name="cursor_id" unsigned="true" nullable="false" default="0" comment="Last processed ID"/>
+        <column xsi:type="smallint" name="ready" unsigned="true" nullable="false" default="0" comment="Initial pass complete"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="type"/></constraint>
+    </table>
+</schema>

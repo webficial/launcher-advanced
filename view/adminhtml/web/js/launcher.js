@@ -1,4 +1,4 @@
-define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], function ($, $t, modal, search) {
+define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search', './preferences'], function ($, $t, modal, search, preferences) {
     'use strict';
     return function (options, element) {
         if (element.dataset.jsLauncherInitialized === '1') {
@@ -11,6 +11,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             $results = $dialog.find('.js-launcher-results'),
             $status = $dialog.find('.js-launcher-status'),
             $modes = $dialog.find('.js-launcher-modes'),
+            $help = $dialog.find('.js-launcher-help'),
             $clear = $dialog.find('.js-launcher-clear'),
             items = null,
             navRequest = null,
@@ -28,7 +29,15 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             composing = false,
             $filter,
             remoteRows = [],
-            remoteNotice = '';
+            remoteNotice = '',
+            prefs = options.preferences || {},
+            saved = null,
+            preferenceRequest = null,
+            listRequest = null,
+            preferenceError = '',
+            expanded = {favorites: false, recent: false},
+            managingFavorites = false,
+            rendered = Object.create(null);
         var iconPaths = {
             order: 'M3 3h2l2 12h13l2-8H6 M9 20h.01 M18 20h.01',
             invoice: 'M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2z M9 9h6 M9 13h6',
@@ -101,7 +110,8 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             }
             try {
                 var url = new URL(value, window.location.href);
-                return /^https?:$/.test(url.protocol) && url.origin === window.location.origin ? url.href : null;
+                return /^https?:$/.test(url.protocol) && url.origin === window.location.origin &&
+                    !url.username && !url.password ? url.href : null;
             } catch (e) {
                 return null;
             }
@@ -116,7 +126,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             }
         }
         function select(index, scroll) {
-            var $rows = $results.children('.js-launcher-result');
+            var $rows = $results.find('.js-launcher-result');
             active = $rows.length ? Math.max(0, Math.min(index, $rows.length - 1)) : -1;
             $rows.attr('aria-selected', 'false');
             if (active < 0) {
@@ -126,23 +136,55 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             var $row = $rows.eq(active).attr('aria-selected', 'true');
             $input.attr('aria-activedescendant', $row.attr('id'));
             if (scroll) {
-                $row[0].scrollIntoView({ block: 'nearest' });
+                var panel = $row.closest('.js-launcher-saved-list')[0];
+                if (panel) {
+                    var rowBounds = $row[0].getBoundingClientRect(), panelBounds = panel.getBoundingClientRect();
+                    if (rowBounds.top < panelBounds.top) {
+                        panel.scrollTop -= panelBounds.top - rowBounds.top;
+                    } else if (rowBounds.bottom > panelBounds.bottom) {
+                        panel.scrollTop += rowBounds.bottom - panelBounds.bottom;
+                    }
+                } else {
+                    $row[0].scrollIntoView({ block: 'nearest' });
+                }
             }
         }
-        function render(rows, message, preserve) {
+        function moveSelection(key) {
+            var $rows = $results.find('.js-launcher-result');
+            var columns = $rows.map(function () {
+                return $(this).attr('data-section') || '';
+            }).get();
+            select(preferences.moveIndex(columns, active, key), true);
+        }
+        function render(rows, message, preserve, sections) {
+            var home = Array.isArray(sections),
+                scrollPositions = Object.create(null);
+            if (home && preserve) {
+                $results.find('.js-launcher-saved-list').each(function () {
+                    scrollPositions[$(this).attr('data-section')] = this.scrollTop;
+                });
+            }
+            $results.toggleClass('js-launcher-home', home);
+            $dialog.closest('.js-launcher-modal').toggleClass('js-launcher-home-modal', home);
+            $modes.prop('hidden', !options.entityUrl || home);
+            $status.prop('hidden', home && !message);
+            $help.text(home ? $t('↑ ↓ Navigate · ← → Switch sections · Enter Open · Ctrl+Enter New Tab · Alt+F Favorite · Esc Close') :
+                $t('↑ ↓ Navigate · Enter Open · Ctrl+Enter New Tab · Alt+F Favorite · Esc Close'));
             var selected = preserve
-                ? $results.children('.js-launcher-result').eq(active).attr('data-result-key')
+                ? $results.find('.js-launcher-result').eq(active).attr('data-result-key')
                 : null;
             var selectedIndex = 0;
             var fragment = document.createDocumentFragment(),
                 count = 0,
                 lastGroup = null;
-            rows.forEach(function (item) {
+            rendered = Object.create(null);
+            function appendRow(item, section, target) {
                 var url = safeUrl(item.url);
                 if (!url) {
                     return;
                 }
                 var key = search.identity(item, groupMap);
+                rendered[key] = item;
                 if (selected === key) {
                     selectedIndex = count;
                 }
@@ -151,6 +193,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                     id: 'js-launcher-result-' + count++,
                     href: url,
                     'data-result-key': key,
+                    'data-section': section || '',
                     role: 'option',
                     tabindex: '-1',
                     'aria-selected': 'false'
@@ -169,7 +212,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                     groups[group] ||
                     types[item.type] ||
                     (item.type === 'menu' ? $t('Menu') : item.type === 'config' ? $t('Config') : item.type);
-                if (group !== lastGroup) {
+                if (!home && group !== lastGroup) {
                     fragment.appendChild(
                         $('<div>', {
                             class: 'js-launcher-group-heading',
@@ -179,6 +222,8 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                     );
                     lastGroup = group;
                 }
+                link.attr('title', resultLabel(item) + (item.subtitle ? ' · ' + item.subtitle : '') +
+                    (item.configPath ? ' · ' + item.configPath : ''));
                 link.attr(
                     'aria-label',
                     resultLabel(item) + ' · ' + typeLabel + (item.subtitle ? ' · ' + item.subtitle : '') +
@@ -190,15 +235,235 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                     $('<span>', { class: 'js-launcher-result-type' }).text(typeLabel),
                     $('<span>', { class: 'js-launcher-result-arrow' }).append(icon('arrow'))
                 );
-                fragment.appendChild(link[0]);
-            });
+                var wrapper = $('<div>', {class: 'js-launcher-result-row'}).append(link);
+                if (prefs.favorites) {
+                    var pinned = isPinned(key);
+                    wrapper.append(control(pinned ? '★' : '☆', pinned ? $t('Remove favorite') :
+                        $t('Add favorite'), pinned ? 'unpin' : 'pin', item)
+                        .attr('aria-pressed', pinned ? 'true' : 'false'));
+                }
+                if (section === 'favorites' && managingFavorites) {
+                    wrapper.append(control('↑', $t('Move favorite up'), 'up', item),
+                        control('↓', $t('Move favorite down'), 'down', item));
+                }
+                if (section === 'recent') {
+                    wrapper.append(control('×', $t('Remove from history'), 'remove', item));
+                }
+                target.appendChild(wrapper[0]);
+            }
+            if (home) {
+                sections.forEach(function (section) {
+                    var name = section.name, entries = section.items,
+                        panel = $('<div>', {class: 'js-launcher-saved-panel', 'data-section': name}),
+                        heading = $('<div>', {class: 'js-launcher-saved-heading'}),
+                        title = $('<span>', {class: 'js-launcher-saved-title'}),
+                        list = $('<div>', {class: 'js-launcher-saved-list', 'data-section': name}),
+                        footer = $('<div>', {class: 'js-launcher-saved-footer'}),
+                        limit = name === 'favorites' ? prefs.visibleFavorites : prefs.visibleRecent;
+                    title.append($('<span>', {class: 'js-launcher-section-icon', 'aria-hidden': 'true'})
+                        .text(name === 'favorites' ? '★' : '◷'));
+                    title.append($('<span>').text(name === 'favorites' ? $t('Favorites') : $t('Recent searches')));
+                    title.append($('<span>', {class: 'js-launcher-section-count'}).text(entries.length));
+                    heading.append(title);
+                    if (name === 'recent') {
+                        heading.append(control($t('Clear'), $t('Clear history'), 'clear'));
+                    }
+                    if (name === 'favorites' && entries.length) {
+                        heading.append(control(managingFavorites ? $t('Done') : $t('Manage'),
+                            $t('Manage favorites'), 'manage').attr('aria-pressed', managingFavorites ? 'true' : 'false'));
+                    }
+                    entries.slice(0, expanded[name] ? entries.length : limit).forEach(function (item) {
+                        appendRow(item, name, list[0]);
+                    });
+                    if (!entries.length) {
+                        list.append($('<div>', {class: 'js-launcher-empty'})
+                            .text(name === 'favorites' ? $t('Star search results to add favorites.') :
+                                $t('No recent searches yet.')));
+                    }
+                    if (entries.length > limit) {
+                        footer.append(control(expanded[name] ? $t('Show less') :
+                            $t('View all') + ' (' + entries.length + ')', $t('Toggle section'), 'expand-' + name)
+                            .attr('aria-expanded', expanded[name] ? 'true' : 'false'));
+                    }
+                    panel.append(heading, list, footer);
+                    fragment.appendChild(panel[0]);
+                });
+            } else {
+                rows.forEach(function (item) { appendRow(item, null, fragment); });
+            }
             $results.empty().append(fragment);
+            if (home) {
+                $results.find('.js-launcher-saved-list').each(function () {
+                    this.scrollTop = scrollPositions[$(this).attr('data-section')] || 0;
+                });
+            }
             select(selectedIndex, false);
-            $status.text(
+            $status.text(home ? (message || '') :
                 (count ? count + ' ' + $t(count === 1 ? 'result' : 'results') : '') +
-                    (message ? (count ? ' · ' : '') + message : count ? '' : $t('No matching results'))
-            );
+                    (message ? (count ? ' · ' : '') + message : count ? '' : $t('No matching results')));
         }
+        function isPinned(key) {
+            return !!saved && saved.favorites.some(function (item) {
+                return search.identity(item, groupMap) === key;
+            });
+        }
+        function enabledPreferences() {
+            return options.preferencesUrl && (prefs.favorites || prefs.recent);
+        }
+        function control(label, title, action, item) {
+            return $('<button>', {type: 'button', class: 'js-launcher-preference-action',
+                'aria-label': title, title: title}).text(label).on('click', function () {
+                if (action === 'manage') {
+                    managingFavorites = !managingFavorites;
+                    renderHome();
+                    $input.trigger('focus');
+                    return;
+                }
+                if (action.indexOf('expand-') === 0) {
+                    var name = action.slice(7);
+                    expanded[name] = !expanded[name];
+                    renderHome();
+                    $input.trigger('focus');
+                    return;
+                }
+                mutate(action, item);
+            });
+        }
+        function renderHome() {
+            if (!enabledPreferences()) {
+                render([], $t('Type to search Admin'));
+                return;
+            }
+            var sections = saved ? preferences.sections(saved, prefs, groupMap) : [];
+            render([], preferenceError || (!saved ? $t('Loading favorites and recent searches…') :
+                ''), true, sections);
+        }
+        function preferenceCall(action, item) {
+            var data = {operation: action, form_key: window.FORM_KEY, isAjax: true};
+            if (item) {
+                Object.assign(data, preferences.reference(item, groupMap));
+            }
+            return $.ajax({url: options.preferencesUrl, method: 'POST', dataType: 'json', data: data,
+                showLoader: false, timeout: 15000});
+        }
+        function refreshSaved(data) {
+            if (!data || !Array.isArray(data.favorites) || !Array.isArray(data.recent)) {
+                preferenceError = $t('Preferences unavailable. Close and reopen to retry.');
+            } else {
+                saved = data;
+                preferenceError = '';
+            }
+            if (opened) {
+                if (!$input.val().trim()) {
+                    renderHome();
+                } else {
+                    render(search.merge(local, remoteRows, parse().query, groupMap, 25),
+                        preferenceError || remoteNotice, true);
+                }
+            }
+        }
+        function loadSaved() {
+            if (listRequest || preferenceRequest) {
+                return;
+            }
+            listRequest = preferenceCall('list').done(refreshSaved).fail(function (xhr, state) {
+                if (state !== 'abort' && opened) {
+                    preferenceError = $t('Preferences unavailable. Close and reopen to retry.');
+                    if (!$input.val().trim()) {
+                        renderHome();
+                    }
+                }
+            }).always(function () {
+                listRequest = null;
+            });
+        }
+        function abortSavedLoad() {
+            if (listRequest) {
+                listRequest.abort();
+                listRequest = null;
+            }
+        }
+        function mutate(action, item) {
+            if (preferenceRequest) {
+                return;
+            }
+            abortSavedLoad();
+            preferenceRequest = preferenceCall(action, item).done(refreshSaved).fail(function (xhr) {
+                preferenceError = (xhr.responseJSON && xhr.responseJSON.message) ||
+                    $t('Preferences unavailable. Please retry.');
+                $status.prop('hidden', false).text(preferenceError);
+            }).always(function () {
+                preferenceRequest = null;
+            });
+            $input.trigger('focus');
+        }
+        function navigate(row, newTab) {
+            var item = rendered[$(row).attr('data-result-key')];
+            if (!enabledPreferences()) {
+                if (newTab) {
+                    window.open(row.href, '_blank', 'noopener');
+                } else {
+                    window.location.assign(row.href);
+                }
+                return;
+            }
+            if (!item || preferenceRequest) {
+                $status.prop('hidden', false).text($t('Please wait for preferences to finish loading.'));
+                return;
+            }
+            abortSavedLoad();
+            var fromHome = !$input.val().trim(),
+                target = newTab ? window.open('about:blank', '_blank') : null;
+            if (newTab && !target) {
+                $status.prop('hidden', false).text($t('Allow popups to open a new tab.'));
+                return;
+            }
+            if (target) {
+                target.opener = null;
+            }
+            preferenceRequest = preferenceCall('open', item).done(function (data) {
+                var url = data && safeUrl(data.url);
+                if (!url) {
+                    if (target) { target.close(); }
+                    $status.prop('hidden', false).text($t('Destination unavailable.'));
+                    return;
+                }
+                if (target) {
+                    target.location.replace(url);
+                    saved = null;
+                } else {
+                    window.location.assign(url);
+                }
+            }).fail(function (xhr) {
+                // Optional preference storage must not break ordinary, already authorized search links.
+                // Never fall back for saved destinations or explicit ACL/validation failures.
+                if (!fromHome && (xhr.status === 0 || xhr.status >= 500)) {
+                    var fallback = safeUrl(row.href);
+                    if (fallback) {
+                        if (target) {
+                            target.location.replace(fallback);
+                        } else {
+                            window.location.assign(fallback);
+                        }
+                        return;
+                    }
+                }
+                if (target) { target.close(); }
+                $status.prop('hidden', false).text($t('Destination unavailable. Search again or retry.'));
+            }).always(function () {
+                preferenceRequest = null;
+                if (target && opened) {
+                    loadSaved();
+                }
+            });
+        }
+        $results.on('click auxclick', '.js-launcher-result', function (event) {
+            if (event.type === 'auxclick' && event.button !== 1) {
+                return;
+            }
+            event.preventDefault();
+            navigate(this, event.ctrlKey || event.metaKey || event.button === 1);
+        });
         function parse() {
             var q = $input.val().trim(),
                 selected = mode,
@@ -269,7 +534,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                 20
             );
             if (!parsed.query) {
-                render([], $t('Type to search Admin'));
+                renderHome();
                 return;
             }
             if (!options.entityUrl || parsed.mode === 'menu' || parsed.mode === 'config') {
@@ -288,7 +553,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                 render(local, '');
                 return;
             }
-            if (parsed.query.length < (options.minimum || 3) && !(/^\d+$/.test(parsed.query) && force)) {
+            if (Array.from(parsed.query).length < (options.minimum || 3) && !(/^\d+$/.test(parsed.query) && force)) {
                 render(local, $t('Keep typing to search records.'));
                 return;
             }
@@ -366,8 +631,15 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             }
             opened = true;
             $dialog.modal('openModal');
+            expanded = {favorites: false, recent: false};
+            managingFavorites = false;
+            saved = null;
+            preferenceError = '';
             load();
             update(false);
+            if (enabledPreferences()) {
+                loadSaved();
+            }
         }
         $dialog.removeAttr('hidden').modal({
             type: 'popup',
@@ -383,6 +655,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             closed: function () {
                 opened = false;
                 cancel();
+                abortSavedLoad();
                 $input.val('').attr('aria-expanded', 'false');
                 local = [];
                 remoteRows = [];
@@ -417,6 +690,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
         $input
             .on('compositionstart', function () {
                 composing = true;
+                cancel();
             })
             .on('compositionend', function () {
                 composing = false;
@@ -433,16 +707,27 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                 }
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                     event.preventDefault();
-                    select(active + (event.key === 'ArrowDown' ? 1 : -1), true);
+                    if ($results.hasClass('js-launcher-home')) {
+                        moveSelection(event.key);
+                    } else {
+                        select(active + (event.key === 'ArrowDown' ? 1 : -1), true);
+                    }
+                } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+                    $results.hasClass('js-launcher-home') && !$input.val().trim()) {
+                    event.preventDefault();
+                    moveSelection(event.key);
+                } else if (event.altKey && String(event.key).toLowerCase() === 'f' && prefs.favorites) {
+                    event.preventDefault();
+                    var selected = $results.find('.js-launcher-result').get(active);
+                    if (selected) {
+                        var key = $(selected).attr('data-result-key');
+                        mutate(isPinned(key) ? 'unpin' : 'pin', rendered[key]);
+                    }
                 } else if (event.key === 'Enter') {
                     event.preventDefault();
-                    var row = $results.children('.js-launcher-result').get(active);
+                    var row = $results.find('.js-launcher-result').get(active);
                     if (row) {
-                        if (event.ctrlKey || event.metaKey) {
-                            window.open(row.href, '_blank', 'noopener');
-                        } else {
-                            window.location.assign(row.href);
-                        }
+                        navigate(row, event.ctrlKey || event.metaKey);
                     } else if (options.entityUrl && (!request || request.readyState === 4)) {
                         update(true);
                     }
@@ -497,6 +782,9 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
             }
             var attempts = 0;
             function reveal() {
+                if (hash !== window.location.hash) {
+                    return;
+                }
                 var target =
                     document.getElementById(id) ||
                     document.getElementById('row_' + id) ||
@@ -524,7 +812,9 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal', './search'], fu
                 }
                 $target.addClass('js-launcher-highlight');
                 setTimeout(function () {
-                    target.scrollIntoView({ block: 'center' });
+                    if (hash === window.location.hash) {
+                        target.scrollIntoView({ block: 'center' });
+                    }
                 }, 200);
                 setTimeout(function () {
                     $target.removeClass('js-launcher-highlight');

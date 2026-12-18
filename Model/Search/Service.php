@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace Webficial\LauncherAdvanced\Model\Search;
 
 use Psr\Log\LoggerInterface;
+use Webficial\LauncherAdvanced\Model\OpenSearch\Provider;
 
+/** Coordinate authorized identifier, text and related-order results within a shared deadline. */
 class Service
 {
     public const MAX_QUERY_BYTES = 128;
@@ -29,12 +31,14 @@ class Service
      * @param IndexedLookup $lookup
      * @param TextLookup $text
      * @param LoggerInterface $logger
+     * @param Provider|null $openSearch
      */
     public function __construct(
         private Access $access,
         private IndexedLookup $lookup,
         private TextLookup $text,
         private LoggerInterface $logger,
+        private ?Provider $openSearch = null,
     ) {
     }
 
@@ -57,6 +61,17 @@ class Service
     }
 
     /**
+     * Bound raw input consistently for HTTP requests and programmatic searches.
+     *
+     * @param string $query
+     */
+    public function validQuery(string $query): bool
+    {
+        return strlen($query) <= self::MAX_QUERY_BYTES &&
+            !str_contains($query, "\0") && preg_match('//u', $query) === 1;
+    }
+
+    /**
      * Run the allowed providers and build a bounded response.
      *
      * @param string $query
@@ -64,16 +79,18 @@ class Service
      */
     public function search(string $query, string $type): array
     {
+        // Reject malformed input before trimming can turn it into a valid identifier.
+        if (!$this->validQuery($query)) {
+            return ['items' => [], 'notice' => (string) __('Invalid or unavailable search type.')];
+        }
         $query = trim($query);
         $allowed = $this->types();
         if ($query === '' ||
-            strlen($query) > self::MAX_QUERY_BYTES ||
-            preg_match('//u', $query) !== 1 ||
             ($type !== 'all' && !isset($allowed[$type]) && !isset($this->groups($allowed)[$type]))
         ) {
             return ['items' => [], 'notice' => (string) __('Invalid or unavailable search type.')];
         }
-        if (strlen($query) < $this->access->minimum() && !ctype_digit($query)) {
+        if (mb_strlen($query, 'UTF-8') < $this->access->minimum() && !ctype_digit($query)) {
             return ['items' => [], 'notice' => (string) __('Enter more characters to search.')];
         }
         if (in_array($type, ['email', 'customer'], true) && !filter_var($query, FILTER_VALIDATE_EMAIL)) {
@@ -87,6 +104,8 @@ class Service
         $deadline = microtime(true) + 1.5;
         $partial = false;
         $prefixOnly = [];
+        $catalogFallback = false;
+        $engineResults = null;
         foreach ($targets as $target) {
             if (microtime(true) > $deadline) {
                 $partial = true;
@@ -94,12 +113,25 @@ class Service
             }
             try {
                 if (in_array($target, Definitions::TEXT, true)) {
-                    $rows = $this->text->find($target, $query);
+                    $useEngine = $this->openSearch !== null && $this->openSearch->enabled($target);
+                    if ($useEngine && $engineResults === null) {
+                        $engineTargets = array_values(array_filter(
+                            $targets,
+                            fn(string $candidate): bool => $this->openSearch->enabled($candidate),
+                        ));
+                        $engineResults = $this->openSearch->findMany($engineTargets, $query);
+                    }
+                    $rows = $useEngine ? ($engineResults[$target] ?? null) : null;
+                    $usingDatabase = !$useEngine || ($rows === null && $this->openSearch->fallback());
+                    if ($usingDatabase) {
+                        $catalogFallback = $catalogFallback || $useEngine;
+                        $rows = $this->text->find($target, $query);
+                    }
                     if ($rows === null) {
                         $missing[] = $target;
                         continue;
                     }
-                    if ($this->text->isPrefixOnly()) {
+                    if ($usingDatabase && $this->text->isPrefixOnly()) {
                         $prefixOnly[] = $target;
                     }
                     foreach ($rows as $row) {
@@ -111,7 +143,7 @@ class Service
                 if ($rows === null) {
                     if ($target === 'email') {
                         $emailNotice = (string) __(
-                            'Orders by email needs a suitable database index. Ask your technical team to enable it.',
+                            'Orders by email needs a ready custom index or a suitable native index.',
                         );
                     } else {
                         $missing[] = $target;
@@ -164,7 +196,36 @@ class Service
                 }
             }
         }
+        $items = $this->limitResults($items, $query, $type);
+        $items = $this->enrichCategories($items, isset($engineResults['category-name']));
+        return [
+            'items' => $items,
+            'notice' => $this->notice($type, $catalogFallback, $partial, $emailNotice, $prefixOnly, $missing),
+        ];
+    }
+
+    /**
+     * Keep provider details out of the combined search warning.
+     *
+     * @param string $type
+     * @param bool $catalogFallback
+     * @param bool $partial
+     * @param string $emailNotice
+     * @param array $prefixOnly
+     * @param array $missing
+     */
+    private function notice(
+        string $type,
+        bool $catalogFallback,
+        bool $partial,
+        string $emailNotice,
+        array $prefixOnly,
+        array $missing
+    ): string {
         $notices = [];
+        if ($catalogFallback) {
+            $notices[] = (string) __('Catalog OpenSearch unavailable; using safe database search.');
+        }
         if ($partial) {
             $notices[] = (string) __('Partial results. Narrow the search type and retry.');
         }
@@ -174,7 +235,7 @@ class Service
         if ($prefixOnly) {
             $notices[] = (string) __(
                 'Some catalog name searches are limited to names starting with your query. ' .
-                    'Ask your technical team about full-text search.',
+                    'Enable and build the catalog OpenSearch index for wider word search.',
             );
         }
         if ($missing) {
@@ -183,15 +244,29 @@ class Service
                     ? (string) __('Some search types are unavailable.')
                     : (string) __('Unavailable or unindexed search types: %1', implode(', ', array_unique($missing)));
         }
+        return implode(' ', $notices);
+    }
 
-        $items = $this->limitResults($items, $query, $type);
-        // Enrich only authorized category results after applying the global and group limits.
+    /**
+     * Skip redundant path and name reads for live-verified catalog hits.
+     *
+     * @param array $items
+     * @param bool $hasCatalogPaths
+     */
+    private function enrichCategories(array $items, bool $hasCatalogPaths): array
+    {
+        $types = array_column($items, 'type');
+        if (!in_array('category', $types, true) &&
+            ($hasCatalogPaths || !in_array('category-name', $types, true))
+        ) {
+            return $items;
+        }
         try {
-            $items = $this->text->withCategoryPaths($items);
+            return $this->text->withCategoryPaths($items);
         } catch (\Throwable $e) {
             $this->logger->warning('Launcher category path unavailable: ' . get_class($e));
+            return $items;
         }
-        return ['items' => $items, 'notice' => implode(' ', $notices)];
     }
 
     /**
@@ -206,20 +281,21 @@ class Service
         $counts = [];
         $selected = [];
         $items = array_values($items);
-        if (!filter_var($query, FILTER_VALIDATE_EMAIL)) {
-            usort($items, static function ($a, $b) use ($query) {
-                $score = static fn($row) => strcasecmp($row['label'], $query) === 0
-                    ? 2
-                    : (stripos($row['label'], $query) === 0
-                        ? 1
-                        : 0);
-                return $score($b) <=> $score($a);
-            });
+        $email = filter_var($query, FILTER_VALIDATE_EMAIL) !== false;
+        if (!$email) {
+            // Stable sorting preserves provider relevance among equally strong labels.
+            $score = static function (array $row) use ($query): int {
+                if (strcasecmp($row['label'], $query) === 0) {
+                    return 2;
+                }
+                return stripos($row['label'], $query) === 0 ? 1 : 0;
+            };
+            usort($items, static fn(array $a, array $b): int => $score($b) <=> $score($a));
         }
         // Reserve room for multiple groups rather than letting a broad name search fill the list.
         foreach ($items as $row) {
             $group = $this->access->group($row['type']);
-            $cap = $type === 'all' ? ($group === 'orders' && filter_var($query, FILTER_VALIDATE_EMAIL) ? 10 : 5) : 10;
+            $cap = $type === 'all' && !($email && $group === 'orders') ? 5 : 10;
             if (($counts[$group] ?? 0) >= $cap) {
                 continue;
             }

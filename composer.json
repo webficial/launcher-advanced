@@ -1,13 +1,14 @@
 {
     "name": "webficial/launcher-advanced",
-    "description": "Indexed Magento Admin entity and navigation command palette",
+    "description": "Magento Admin navigation and hybrid OpenSearch entity launcher",
     "type": "magento2-module",
     "license": "MIT",
-    "version": "2.1.4",
+    "version": "2.2.0",
     "require": {
         "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
         "magento/framework": "^103.0",
         "magento/module-backend": "^102.0",
+        "magento/module-user": "^101.2",
         "magento/module-config": "^101.2",
         "magento/module-ui": "^101.2",
         "magento/module-store": "^101.1",
@@ -16,12 +17,18 @@
         "magento/module-customer": "^103.0",
         "magento/module-cms": "^104.0",
         "magento/module-eav": "^102.1",
-        "psr/log": "^1.0 || ^2.0 || ^3.0"
+        "psr/log": "^1.0 || ^2.0 || ^3.0",
+        "magento/module-cron": "^100.4",
+        "magento/module-advanced-search": "^100.4",
+        "magento/module-indexer": "^100.4",
+        "magento/module-open-search": "^100.4"
     },
     "conflict": {
         "webficial/launcher": "*",
         "jsutariya/launcher": "*",
-        "jsutariya/launcher-advanced": "*"
+        "jsutariya/launcher-advanced": "*",
+        "webficial/mageos-launcher": "*",
+        "webficial/launcher-dev": "*"
     },
     "autoload": {
         "files": [
@@ -35,5 +42,8 @@
         {
             "name": "Webficial Technologies"
         }
-    ]
+    ],
+    "suggest": {
+        "magento/module-rma": "Enables native Adobe Commerce return merchandise authorization search."
+    }
 }

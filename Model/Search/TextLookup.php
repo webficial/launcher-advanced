@@ -6,8 +6,9 @@ namespace Webficial\LauncherAdvanced\Model\Search;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Backend\Model\UrlInterface;
 use Magento\Eav\Model\Config;
+use Webficial\LauncherAdvanced\Model\OpenSearch\Documents;
 
-/** Indexed text search, with a strictly bounded category fallback. */
+/** Choose indexed text search or bounded EAV reads according to available keys. */
 class TextLookup
 {
     /** @var bool Whether the latest lookup used prefix coverage only. */
@@ -28,8 +29,13 @@ class TextLookup
      * @param UrlInterface $url
      * @param Config $eav
      */
-    public function __construct(private ResourceConnection $resource, private UrlInterface $url, private Config $eav)
-    {
+    public function __construct(
+        private ResourceConnection $resource,
+        private UrlInterface $url,
+        private Config $eav,
+        private ?VersionedRead $versioned = null,
+        private ?Documents $documents = null,
+    ) {
     }
 
     /**
@@ -53,10 +59,16 @@ class TextLookup
         if (preg_match('/^.{3}/us', $query) !== 1) {
             return [];
         }
+        if ($this->versioned?->supports($type)) {
+            if (in_array($type, ['product-name', 'category-name'], true)) {
+                return $this->versionedNames($type, $query);
+            }
+            return $this->versioned->find($type, $query, true, 10);
+        }
         $db = $this->resource->getConnection($connectionName);
         $table = $this->resource->getTableName($tableName, $connectionName);
-        $indexes = $db->getIndexList($table);
         $eav = in_array($type, ['product-name', 'category-name'], true);
+        $indexes = $db->getIndexList($table);
         $sql =
             'SELECT /*+ MAX_EXECUTION_TIME(1000) */ ' .
             $db->quoteIdentifier($id) .
@@ -155,6 +167,57 @@ class TextLookup
         }
         $rows = $db->fetchAll($sql . ' LIMIT 10', $bind);
         return $this->results($rows, $type, $id, $label, $route, $param);
+    }
+
+    /**
+     * Guarded Commerce fallback: never load an unbounded versioned collection.
+     * Larger catalogs need the dedicated OpenSearch index.
+     */
+    private function versionedNames(string $type, string $query): ?array
+    {
+        if (!$this->documents) {
+            return null;
+        }
+        $cap = $type === 'product-name' ? 500 : 250;
+        $ids = $this->versioned->catalogIds($type, 0, $cap + 1);
+        if (count($ids) > $cap) {
+            return null;
+        }
+        $query = mb_strtolower($query, 'UTF-8');
+        preg_match_all('/[\p{L}\p{N}]+/u', $query, $tokens);
+        if (!$tokens[0] || count($tokens[0]) > 12) {
+            return [];
+        }
+        $definition = Definitions::MAP[$type];
+        $matches = [];
+        foreach ($this->documents->read($type, $ids) as $id => $document) {
+            $name = mb_strtolower($document['name'], 'UTF-8');
+            $haystack = mb_strtolower($type === 'product-name'
+                ? $document['name'] . ' ' . $document['sku']
+                : $document['path_names'], 'UTF-8');
+            foreach ($tokens[0] as $word) {
+                if (!preg_match('/(?<![\p{L}\p{N}])' . preg_quote($word, '/') . '/u', $haystack)) {
+                    continue 2;
+                }
+            }
+            $score = $name === $query ? 100 : (str_starts_with($name, $query) ? 80 :
+                (str_contains($name, $query) ? 70 : 60));
+            $matches[] = [
+                'score' => $score,
+                'item' => [
+                    'id' => $type . ':' . $id,
+                    'entityId' => $id,
+                    'type' => $type,
+                    'label' => $document['name'],
+                    'subtitle' => ($type === 'product-name' ? 'SKU: ' . $document['sku'] : $document['path_names']) .
+                        ' · ' . (string) __('ID: %1', $id),
+                    'url' => $this->url->getUrl($definition['route'], [$definition['route_param'] => $id]),
+                ],
+            ];
+        }
+        usort($matches, static fn(array $a, array $b): int =>
+            $b['score'] <=> $a['score'] ?: $a['item']['entityId'] <=> $b['item']['entityId']);
+        return array_column(array_slice($matches, 0, 10), 'item');
     }
 
     /**
@@ -264,6 +327,18 @@ class TextLookup
             }
         }
         if (!$ids) {
+            return $items;
+        }
+        if ($this->versioned?->enabled() && $this->documents) {
+            $docs = $this->documents->read('category-name', array_values(array_unique($ids)));
+            foreach ($items as &$item) {
+                $id = (int) $item['entityId'];
+                if (in_array($item['type'], ['category', 'category-name'], true) && isset($docs[$id])) {
+                    $item['label'] = $docs[$id]['name'];
+                    $item['subtitle'] = $docs[$id]['path_names'] . ' · ' . (string) __('ID: %1', $id);
+                }
+            }
+            unset($item);
             return $items;
         }
         $db = $this->resource->getConnection();

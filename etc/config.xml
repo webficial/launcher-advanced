@@ -10,6 +10,27 @@
                 <shortcut_code_first>17</shortcut_code_first>
                 <shortcut_code_second>77</shortcut_code_second>
             </options>
+            <custom_index>
+                <enabled>0</enabled>
+                <email>0</email>
+                <track>0</track>
+            </custom_index>
+            <opensearch>
+                <enabled>1</enabled>
+                <product_name>1</product_name>
+                <category_name>1</category_name>
+                <namespace></namespace>
+                <fuzzy>1</fuzzy>
+                <fallback>1</fallback>
+            </opensearch>
+            <preferences>
+                <favorites>1</favorites>
+                <recent>1</recent>
+                <visible_favorites>5</visible_favorites>
+                <visible_recent>5</visible_recent>
+                <retention>30</retention>
+                <recent_first>0</recent_first>
+            </preferences>
             <search>
                 <orders>auto</orders>
                 <invoices>demand</invoices>
@@ -20,7 +41,7 @@
                 <categories>auto</categories>
                 <pages>auto</pages>
                 <blocks>demand</blocks>
-                <returns>demand</returns>
+                <returns>auto</returns>
                 <companies>auto</companies>
                 <automatic>1</automatic>
                 <debounce>300</debounce>

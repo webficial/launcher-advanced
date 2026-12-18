@@ -5,19 +5,27 @@ namespace Webficial\LauncherAdvanced\Model\Search;
 
 use Magento\Framework\App\ResourceConnection;
 use Magento\Backend\Model\UrlInterface;
+use Webficial\LauncherAdvanced\Model\Index\LookupIndex;
 
+/** Require suitable leading keys before dispatching identifier and prefix queries. */
 class IndexedLookup
 {
     /** @var array<string, string|null> Index names keyed by table and lookup column. */
     private array $indexes = [];
+
     /**
      * Initialize the indexed identifier provider.
      *
      * @param ResourceConnection $resource
      * @param UrlInterface $url
+     * @param LookupIndex $launcherIndex
      */
-    public function __construct(private ResourceConnection $resource, private UrlInterface $url)
-    {
+    public function __construct(
+        private ResourceConnection $resource,
+        private UrlInterface $url,
+        private LookupIndex $launcherIndex,
+        private ?VersionedRead $versioned = null,
+    ) {
     }
 
     /**
@@ -95,9 +103,36 @@ class IndexedLookup
             }
             $prefix = false;
         }
+        if ($this->versioned?->supports($type)) {
+            return $this->versioned->find($type, $query, $prefix, $limit);
+        }
         $db = $this->resource->getConnection($connectionName);
         $table = $this->resource->getTableName($tableName, $connectionName);
-        $index = $this->index($db, $table, $field, $type === 'email');
+        $candidateIds = null;
+        if ($parentId === null && in_array($type, ['email', 'track'], true) &&
+            $this->launcherIndex->ready($type)
+        ) {
+            // Source IDs are verified against the live table; track IDs resolve to shipment parents.
+            if (($db->getIndexList($table)['PRIMARY']['COLUMNS_LIST'] ?? []) !== ['entity_id']) {
+                return null;
+            }
+            $lookupDb = $this->resource->getConnection();
+            $lookupTable = $lookupDb->quoteIdentifier($this->launcherIndex->table($type));
+            $value = $prefix ? strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%' : $query;
+            $candidateIds = $lookupDb->fetchCol(
+                'SELECT /*+ MAX_EXECUTION_TIME(750) */ entity_id FROM ' . $lookupTable .
+                ' WHERE ' . $lookupDb->quoteIdentifier($field) . ($prefix ? " LIKE ? ESCAPE '!'" : ' = ?') .
+                ($type === 'email' ? ' ORDER BY entity_id DESC' : '') . ' LIMIT 50',
+                [$value],
+            );
+            if (!$candidateIds) {
+                return [];
+            }
+            $index = 'PRIMARY';
+        } else {
+            // Disabled and not-yet-built custom providers retain the original safe native lookup.
+            $index = $this->index($db, $table, $field, $type === 'email');
+        }
         if ($index === null) {
             return null;
         }
@@ -106,6 +141,10 @@ class IndexedLookup
             $columns[] = 'store_id';
         }
         if ($type === 'order' || $type === 'email' || $type === 'external-order') {
+            $columns[] = 'status';
+        }
+        if (in_array($type, ['rma', 'rma-id'], true)) {
+            $columns[] = 'order_id';
             $columns[] = 'status';
         }
         if ($type === 'email') {
@@ -125,6 +164,9 @@ class IndexedLookup
             ' FORCE INDEX (' .
             $db->quoteIdentifier($index) .
             ') WHERE ' .
+            ($candidateIds !== null
+                ? 'entity_id IN (' . implode(',', array_fill(0, count($candidateIds), '?')) . ') AND '
+                : '') .
             $db->quoteIdentifier($field);
         if ($prefix) {
             $select .= " LIKE ? ESCAPE '!'";
@@ -136,7 +178,7 @@ class IndexedLookup
             $select .= ' ORDER BY ' . $db->quoteIdentifier('entity_id') . ' DESC';
         }
         $select .= ' LIMIT ' . max(1, min($limit, $type === 'email' ? 10 : 20));
-        $rows = $db->fetchAll($select, [$query]);
+        $rows = $db->fetchAll($select, [...($candidateIds ?? []), $query]);
         $results = [];
         foreach ($rows as $row) {
             $entityId = (int) $row[$id];
@@ -146,6 +188,9 @@ class IndexedLookup
             }
             if (isset($row['website_id'])) {
                 $details[] = (string) __('Website ID: %1', $row['website_id']);
+            }
+            if (isset($row['order_id'])) {
+                $details[] = (string) __('Order entity ID: %1', $row['order_id']);
             }
             if (isset($row['status'])) {
                 $details[] = (string) $row['status'];
@@ -162,7 +207,7 @@ class IndexedLookup
                 'id' => $type . ':' . $entityId,
                 'entityId' => $entityId,
                 'type' => $type,
-                'label' => (string) $row[$label],
+                'label' => (string) ($row[$label] ?: __('ID: %1', $entityId)),
                 'subtitle' => implode(' · ', $details),
                 'url' => $this->url->getUrl($route, [$param => $entityId]),
             ];

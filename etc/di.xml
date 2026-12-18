@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments><argument name="commands" xsi:type="array"><item name="webficialLauncherAdvancedIndex" xsi:type="object">Webficial\LauncherAdvanced\Console\Command\Index</item><item name="webficialLauncherAdvancedOpenSearchStatus" xsi:type="object">Webficial\LauncherAdvanced\Console\Command\OpenSearchStatus</item></argument></arguments>
+    </type>
+    <preference for="Webficial\LauncherAdvanced\Api\SearchEngineInterface" type="Webficial\LauncherAdvanced\Model\OpenSearch\Client"/>
+    <type name="Webficial\LauncherAdvanced\Model\Search\Service">
+        <arguments>
+            <argument name="openSearch" xsi:type="object">Webficial\LauncherAdvanced\Model\OpenSearch\Provider</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Mview\Config">
+        <plugin name="webficial_launcher_staging_subscriptions"
+                type="Webficial\LauncherAdvanced\Plugin\StagingSubscriptions"/>
+    </type>
+    <type name="Webficial\LauncherAdvanced\Model\OpenSearch\Documents">
+        <arguments>
+            <argument name="versioned" xsi:type="object">Webficial\LauncherAdvanced\Model\Search\VersionedRead</argument>
+        </arguments>
+    </type>
+    <type name="Webficial\LauncherAdvanced\Model\Search\IndexedLookup">
+        <arguments>
+            <argument name="versioned" xsi:type="object">Webficial\LauncherAdvanced\Model\Search\VersionedRead</argument>
+        </arguments>
+    </type>
+    <type name="Webficial\LauncherAdvanced\Model\Search\TextLookup">
+        <arguments>
+            <argument name="versioned" xsi:type="object">Webficial\LauncherAdvanced\Model\Search\VersionedRead</argument>
+            <argument name="documents" xsi:type="object">Webficial\LauncherAdvanced\Model\OpenSearch\Documents</argument>
+        </arguments>
+    </type>
+    <type name="Webficial\LauncherAdvanced\Model\Preferences\Destination">
+        <arguments>
+            <argument name="versioned" xsi:type="object">Webficial\LauncherAdvanced\Model\Search\VersionedRead</argument>
+        </arguments>
+    </type>
+</config>

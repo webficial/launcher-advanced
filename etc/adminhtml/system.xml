@@ -2,7 +2,7 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
     <system>
         <section id="js_launcher_advanced" translate="label" sortOrder="1010" type="text" showInDefault="1" showInWebsite="0" showInStore="0">
-            <label>Webficial Advanced Launcher</label>
+            <label>Webficial Launcher Advanced</label>
             <tab>general</tab>
             <resource>Webficial_LauncherAdvanced::system_config</resource>
             <group id="options" translate="label" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
@@ -45,58 +45,58 @@
                 </field>
                 <field id="orders" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Orders</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="invoices" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Invoices</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="shipments" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Shipments</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="creditmemos" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Credit Memos</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="products" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Products</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="customers" translate="label comment" type="select" sortOrder="70" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Customers</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="categories" translate="label comment" type="select" sortOrder="80" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Categories</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="pages" translate="label comment" type="select" sortOrder="90" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>CMS Pages</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="blocks" translate="label comment" type="select" sortOrder="100" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>CMS Blocks</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                 </field>
                 <field id="returns" translate="label comment" type="select" sortOrder="110" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Returns (RMA)</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                     <if_module_enabled>Magento_Rma</if_module_enabled>
                 </field>
                 <field id="companies" translate="label comment" type="select" sortOrder="120" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>B2B Companies</label>
-                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional Commerce groups require installed modules.</comment>
+                    <comment>Automatic: all-entities search. On demand: explicit filter or prefix. Disabled: never retrieve records. Optional groups require their corresponding installed modules.</comment>
                     <source_model>Webficial\LauncherAdvanced\Model\Config\Source\EntityMode</source_model>
                     <if_module_enabled>Magento_Company</if_module_enabled>
                 </field>
@@ -130,6 +130,96 @@
                     <label>Minimum Text Length</label>
                     <comment>3–8 characters; default 3.</comment>
                     <validate>validate-digits</validate>
+                </field>
+            </group>
+            <group id="preferences" translate="label" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Launcher Preferences</label>
+                <field id="favorites" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable Favorites</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="visible_favorites" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Visible Favorites</label>
+                    <comment>1–50. Default 5.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="recent" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable Recent Searches</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="visible_recent" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Visible Recent Searches</label>
+                    <comment>1–20. Default 5.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="retention" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>History Retention (Days)</label>
+                    <comment>1–365 days. Default 30.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="recent_first" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Show Recent Searches First</label>
+                    <comment>No shows Favorites first.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+            </group>
+            <group id="custom_index" translate="label comment" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Optional Sales Lookup Indexes</label>
+                <comment>Optional Launcher-owned lookup tables. All switches are disabled by default. Enable the master switch and only the indexes you need, save configuration and clean config cache. Run bin/magento webficial:launcher:index --rebuild to populate enabled indexes; use --type=email or --type=track to build one. Run bin/magento webficial:launcher:index --status to verify ready. Magento cron must be running for periodic synchronization. Rebuild after re-enabling an index or a major import. No core table indexes are created or removed. Until ready, the existing safe native lookup is used where available.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable Custom Indexing</label>
+                    <comment>Master switch. No source data is populated when disabled. Enabling this alone does not enable any individual index.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="email" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Use Custom Index for Order Email</label>
+                    <comment>Indexes sales order email addresses, including guest orders. Orders must not be Disabled in Search Settings. After saving, run bin/magento cache:clean config, then bin/magento webficial:launcher:index --rebuild --type=email. Check status with --status and keep Magento cron running.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="track" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Use Custom Index for Shipment Tracking</label>
+                    <comment>Indexes tracking numbers from shipment tracks. Shipments must not be Disabled in Search Settings. After saving, run bin/magento cache:clean config, then bin/magento webficial:launcher:index --rebuild --type=track. Check status with --status and keep Magento cron running.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+            </group>
+            <group id="opensearch" translate="label comment" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>OpenSearch Catalog Search (Default)</label>
+                <comment>Enabled by default for product and category names. Uses the Magento configured OpenSearch connection and separate Admin indexes. Set a unique namespace before the first build, save and clean config cache, set selected indexers to Update by Schedule and reindex. Magento cron must run. Disabling a catalog provider stops OpenSearch population for that provider. On Adobe Commerce, campaign start/end changes are reconciled in bounded cron batches; reindex the enabled Launcher indexers after campaign activation when immediate discovery is required.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable OpenSearch</label>
+                    <comment>Enabled by default. Configure a unique namespace and run the initial index build before use.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="product_name" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Use OpenSearch for Product Names</label>
+                    <comment>Run bin/magento indexer:set-mode schedule webficial_launcher_products then bin/magento indexer:reindex webficial_launcher_products. Includes disabled and non-visible products with default-scope names.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="category_name" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Use OpenSearch for Category Names and Paths</label>
+                    <comment>Run bin/magento indexer:set-mode schedule webficial_launcher_categories then bin/magento indexer:reindex webficial_launcher_categories. Only selected enabled groups are populated.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="fuzzy" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable Fuzzy Name Matching</label>
+                    <comment>Allows minor spelling errors in names. Never applies to database order IDs or exact SKUs.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="fallback" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Use Safe Database Fallback</label>
+                    <comment>On search-engine failure or missing index, use existing bounded native database lookup. No unrestricted scan.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="namespace" translate="label comment" type="text" sortOrder="15" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Unique Index Namespace</label>
+                    <comment>Required: 3–40 lowercase letters, digits, hyphens or underscores, starting with a letter or digit. Use different values for every installation/environment sharing a cluster, e.g. store1-dev. Changing the namespace requires a rebuild.</comment>
+                    <depends><field id="enabled">1</field></depends>
                 </field>
             </group>
         </section>

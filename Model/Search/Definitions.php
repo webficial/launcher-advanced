@@ -211,7 +211,7 @@ class Definitions
             'id' => 'entity_id',
             'search_column' => 'increment_id',
             'label_column' => 'increment_id',
-            'acl' => 'Magento_Rma',
+            'acl' => 'Magento_Rma::rma',
             'route' => 'adminhtml/rma/edit',
             'route_param' => 'id',
             'connection' => 'default',
@@ -221,7 +221,7 @@ class Definitions
             'id' => 'entity_id',
             'search_column' => 'entity_id',
             'label_column' => 'increment_id',
-            'acl' => 'Magento_Rma',
+            'acl' => 'Magento_Rma::rma',
             'route' => 'adminhtml/rma/edit',
             'route_param' => 'id',
             'connection' => 'default',
@@ -257,12 +257,14 @@ class Definitions
             'connection' => 'sales',
         ],
     ];
-    // Optional proprietary controllers: resolve the actual destination ACL at runtime.
+    private const COMPANY_CONTROLLER = \Magento\Company\Controller\Adminhtml\Index\Edit::class;
+
+    // Optional controllers: resolve the actual destination ACL at runtime.
     public const OPTIONAL = [
         'rma' => ['Magento_Rma', \Magento\Rma\Controller\Adminhtml\Rma\Edit::class],
         'rma-id' => ['Magento_Rma', \Magento\Rma\Controller\Adminhtml\Rma\Edit::class],
-        'company-id' => ['Magento_Company', \Magento\Company\Controller\Adminhtml\Index\Edit::class],
-        'company-name' => ['Magento_Company', \Magento\Company\Controller\Adminhtml\Index\Edit::class],
+        'company-id' => ['Magento_Company', self::COMPANY_CONTROLLER],
+        'company-name' => ['Magento_Company', self::COMPANY_CONTROLLER],
     ];
     public const GROUPS = [
         'orders' => ['order', 'email', 'external-order'],
@@ -277,7 +279,7 @@ class Definitions
         'returns' => ['rma', 'rma-id'],
         'companies' => ['company-id', 'company-name'],
     ];
-    public const ON_DEMAND = ['invoices', 'shipments', 'creditmemos', 'blocks', 'returns'];
+    public const ON_DEMAND = ['invoices', 'shipments', 'creditmemos', 'blocks'];
     public const TEXT = ['page-title', 'block-title', 'customer-name', 'product-name', 'category-name'];
-    public const SALES = ['order', 'invoice', 'shipment', 'creditmemo'];
+    public const SALES = ['order', 'invoice', 'shipment', 'creditmemo', 'rma', 'rma-id'];
 }

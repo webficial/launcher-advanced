@@ -1,0 +1,85 @@
+{
+    "webficial_launcher_order_email": {
+        "column": {
+            "entity_id": true,
+            "customer_email": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        },
+        "index": {
+            "WEBFICIAL_LAUNCHER_ORDER_EMAIL_LOOKUP": true
+        }
+    },
+    "webficial_launcher_track": {
+        "column": {
+            "entity_id": true,
+            "track_number": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        },
+        "index": {
+            "WEBFICIAL_LAUNCHER_TRACK_LOOKUP": true
+        }
+    },
+    "webficial_launcher_index_state": {
+        "column": {
+            "type": true,
+            "cursor_id": true,
+            "ready": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "webficial_launcher_user_item": {
+        "column": {
+            "item_id": true,
+            "user_id": true,
+            "item_type": true,
+            "reference_key": true,
+            "context_key": true,
+            "is_favorite": true,
+            "sort_order": true,
+            "last_accessed_at": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "WEBFICIAL_LAUNCHER_USER_DESTINATION": true,
+            "WEBFICIAL_LAUNCHER_USER_ADMIN": true
+        },
+        "index": {
+            "WEBFICIAL_LAUNCHER_USER_FAVORITE": true,
+            "WEBFICIAL_LAUNCHER_USER_RECENT": true
+        }
+    },
+    "webficial_launcher_product_name": {
+        "column": {
+            "entity_id": true,
+            "value": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        },
+        "index": {
+            "WEBFICIAL_LAUNCHER_PRODUCT_NAME_LOOKUP": true,
+            "WEBFICIAL_LAUNCHER_PRODUCT_NAME_FULLTEXT": true
+        }
+    },
+    "webficial_launcher_category_name": {
+        "column": {
+            "entity_id": true,
+            "value": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        },
+        "index": {
+            "WEBFICIAL_LAUNCHER_CATEGORY_NAME_LOOKUP": true,
+            "WEBFICIAL_LAUNCHER_CATEGORY_NAME_FULLTEXT": true
+        }
+    }
+}

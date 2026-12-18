@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Mview/etc/mview.xsd">
+    <view id="webficial_launcher_products" class="Webficial\LauncherAdvanced\Model\OpenSearch\ProductIndexer" group="indexer">
+        <subscriptions>
+            <table name="catalog_product_entity" entity_column="entity_id"/>
+            <table name="catalog_product_entity_varchar" entity_column="entity_id"/>
+        </subscriptions>
+    </view>
+    <view id="webficial_launcher_categories" class="Webficial\LauncherAdvanced\Model\OpenSearch\CategoryIndexer" group="indexer">
+        <subscriptions>
+            <table name="catalog_category_entity" entity_column="entity_id"/>
+            <table name="catalog_category_entity_varchar" entity_column="entity_id"/>
+        </subscriptions>
+    </view>
+</config>

@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
+use Webficial\LauncherAdvanced\Model\Index\LookupIndex;
 use Webficial\LauncherAdvanced\Model\Search\Access;
 use Webficial\LauncherAdvanced\Model\Search\IndexedLookup;
 use Webficial\LauncherAdvanced\Model\Search\Service;
 use Webficial\LauncherAdvanced\Model\Search\TextLookup;
-
 use Webficial\LauncherAdvanced\Test\Fixture\ResourceConnection;
 use Webficial\LauncherAdvanced\Test\Fixture\ModuleManager;
 use Webficial\LauncherAdvanced\Test\Fixture\EavConfig;
@@ -57,6 +57,7 @@ function check($ok, $label)
     }
     fwrite(STDOUT, 'PASS: ' . $label . PHP_EOL);
 }
+require __DIR__ . '/../Model/Index/LookupIndex.php';
 foreach (['Definitions', 'IndexedLookup', 'TextLookup', 'Access', 'Service'] as $file) {
     require __DIR__ . '/../Model/Search/' . $file . '.php';
 }
@@ -64,7 +65,7 @@ foreach (['Definitions', 'IndexedLookup', 'TextLookup', 'Access', 'Service'] as 
 $db = new RecordingDatabase();
 $resource = new ResourceConnection($db);
 $url = new AdminUrl();
-$lookup = new IndexedLookup($resource, $url);
+$lookup = new IndexedLookup($resource, $url, new LookupIndex($resource, new ScopeConfig()));
 $idx = fn($name, $columns, $type = 'index', $method = 'BTREE') => [
     'KEY_NAME' => $name,
     'COLUMNS_LIST' => $columns,
@@ -172,7 +173,7 @@ $orderOnly = new class extends Authorization {
 };
 $access = new Access(
     $orderOnly,
-    new ModuleManager(),
+    new ModuleManager(['Magento_Rma']),
     new ScopeConfig(true),
 );
 $service = new Service($access, $lookup, $text, new Logger());
@@ -196,6 +197,9 @@ $restrictedTypes = [
     'invoice',
     'shipment',
     'creditmemo',
+    'rma',
+    'rma-id',
+    'returns',
     'track',
     'customer',
     'customer-id',
@@ -229,9 +233,9 @@ check(
         $access->types()['company-id'],
         $access->types()['company-name'],
     ),
-    'optional Commerce types enabled for full admin',
+    'native Magento RMA and optional company enabled for full admin',
 );
-check(!isset($access->types()['sku']) && !isset($access->types()['page']), 'staging restriction preserved');
+check(isset($access->types()["sku"], $access->types()["page"]), "Commerce current-version providers enabled");
 $access = new Access(
     new Authorization(['Magento_Rma::rma']),
     $commerce,
@@ -253,8 +257,11 @@ check(
     !isset($access->types()['rma']) && !isset($access->types()['company-id']),
     'Open Source hides optional modules',
 );
-$db->indexes['prefix_magento_rma'] = [$idx('RMA_NO', ['increment_id']), $idx('RMA_ORDER', ['order_id'])];
-$db->rows = [['entity_id' => 89, 'increment_id' => 'RMA00089']];
+$db->indexes['prefix_magento_rma'] = [
+    $idx('RMA_NO', ['increment_id'], 'unique'), $idx('RMA_ORDER', ['order_id']),
+    $idx('PRIMARY', ['entity_id'], 'primary'),
+];
+$db->rows = [['entity_id' => 89, 'increment_id' => 'RMA00089', 'order_id' => 12, 'store_id' => 1]];
 $result = $lookup->find('rma', 'RMA00089', false, 5);
 check(
     $result[0]['url'] === 'adminhtml/rma/edit/id=89' && end($db->calls)[1] === ['RMA00089'],
@@ -262,6 +269,78 @@ check(
 );
 $result = $lookup->find('rma', '', false, 3, 12);
 check($result[0]['entityId'] === 89 && end($db->calls)[1] === ['12'], 'RMA related order indexed lookup');
+$result = $lookup->find('rma-id', '89', false, 5);
+check($result[0]['url'] === 'adminhtml/rma/edit/id=89', 'RMA primary ID destination');
+check($lookup->find('rma-id', 'RMA00089', false, 5) === [], 'RMA internal ID rejects alphanumeric input');
+check(str_contains($result[0]['subtitle'], 'Order entity ID: 12'), 'RMA subtitle includes order entity ID');
+$commerceRma = new ModuleManager(['Magento_Rma']);
+$access = new Access(
+    new Authorization(['Magento_Backend::all']),
+    $commerceRma,
+    new ScopeConfig(true)
+);
+check(isset($access->groups()['returns']), 'RMA visible to permitted restricted Magento admins');
+check($access->mode('returns') === 'auto', 'RMA defaults to automatic');
+$access = new Access(
+    new Authorization(['Magento_Backend::all', 'Magento_Rma::rma']),
+    $commerceRma,
+    new ScopeConfig(true)
+);
+check(!isset($access->groups()['returns']), 'RMA absent without destination permission');
+$access = new Access(new Authorization(), new ModuleManager(["MageOS_RMA"]), new ScopeConfig());
+check(!isset($access->types()['rma']), 'Mage-OS-only RMA module is not mistaken for Commerce RMA');
+$orderAndRma = new class extends Authorization {
+    public function isAllowed($acl)
+    {
+        return in_array($acl, ['Webficial_LauncherAdvanced::use', 'Webficial_LauncherAdvanced::entity_search',
+            'Magento_Sales::actions_view', 'Magento_Rma::rma'], true);
+    }
+};
+$cfg = new ScopeConfig(true);
+$service = new Service(new Access($orderAndRma, $commerceRma, $cfg), $lookup, $text, new Logger());
+$db->queuedRows = [
+    [['entity_id' => 12, 'increment_id' => '000012', 'store_id' => 1, 'status' => 'processing']],
+    [['entity_id' => 89, 'increment_id' => 'RMA00089', 'order_id' => 12, 'store_id' => 1]],
+];
+$result = $service->search('000012', 'order');
+check(array_column($result['items'], 'type') === ['order','rma'], 'permitted related RMA returned for exact order');
+check(
+    str_contains(end($db->calls)[0], 'prefix_magento_rma') && end($db->calls)[1] === ['12'],
+    'related RMA uses indexed order entity ID'
+);
+$rmaOnly = new class extends Authorization {
+    public function isAllowed($acl)
+    {
+        return in_array($acl, ['Webficial_LauncherAdvanced::use',
+            'Webficial_LauncherAdvanced::entity_search', 'Magento_Rma::rma'], true);
+    }
+};
+$rmaAccess = new Access($rmaOnly, $commerceRma, $cfg);
+check(isset($rmaAccess->groups()['returns']) && !isset($rmaAccess->groups()['orders']),
+    'return-only role cannot search orders');
+$db->queuedRows = [[['entity_id' => 89, 'increment_id' => 'RMA00089',
+    'order_id' => 12, 'store_id' => 1, 'status' => 'authorized']]];
+$onlyRma = new Service($rmaAccess, $lookup, $text, new Logger());
+$before = count($db->calls);
+$result = $onlyRma->search('RMA00089', 'all');
+check(count($result['items']) === 1 && $result['items'][0]['type'] === 'rma' &&
+    count($db->calls) === $before + 1 && str_contains($result['items'][0]['subtitle'], 'authorized'),
+    'All entities searches native RMA automatically and no denied provider');
+$orderOnlyService = new Service(new Access($orderOnly, $commerceRma, $cfg), $lookup, $text, new Logger());
+$db->queuedRows = [[['entity_id' => 12, 'increment_id' => '000012', 'store_id' => 1, 'status' => 'processing']]];
+$before = count($db->calls);
+$result = $orderOnlyService->search('000012', 'order');
+check(array_column($result['items'], 'type') === ['order'] && count($db->calls) === $before + 1,
+    'order-only role never queries RMA related records');
+$cfg->values['js_launcher_advanced/search/returns'] = 'off';
+$before = count($db->calls);
+check(
+    $service->search('RMA00089', 'rma')['items'] === [] && count($db->calls) === $before,
+    'disabled RMA group rejects explicit mode before SQL'
+);
+$db->queuedRows = [[['entity_id'=>12, 'increment_id'=>'000012', 'store_id'=>1, 'status'=>'processing']]];
+check(array_column($service->search('000012', 'order')['items'], 'type') === ['order'] &&
+    count($db->calls) === $before + 1, 'disabled RMA group prevents related SQL');
 $db->indexes['prefix_company'] = [$idx('PRIMARY', ['entity_id'], 'primary')];
 $db->rows = [['entity_id' => 77, 'company_name' => 'Example Ltd']];
 $result = $lookup->find('company-id', '77', false, 5);
@@ -291,10 +370,10 @@ $db->rows = [
         'customer_is_guest' => 0,
     ],
 ];
-$lookup = new IndexedLookup($resource, $url);
+$lookup = new IndexedLookup($resource, $url, new LookupIndex($resource, new ScopeConfig()));
 $access = new Access(
     $orderOnly,
-    new ModuleManager(),
+    new ModuleManager(['Magento_Rma']),
     new ScopeConfig(true),
 );
 $service = new Service($access, $lookup, $text, new Logger());
@@ -333,17 +412,17 @@ check(
     'email cannot use prefix or exceed ten rows',
 );
 $db->indexes['prefix_sales_order'] = [$idx('EMAIL', ['customer_email'])];
-$lookup = new IndexedLookup($resource, $url);
+$lookup = new IndexedLookup($resource, $url, new LookupIndex($resource, new ScopeConfig()));
 $lookup->find('email', 'guest@example.com', false, 10);
 check(str_contains(end($db->calls)[0], 'FORCE INDEX (`EMAIL`)'), 'existing email-only index reused');
 $db->indexes['prefix_sales_order'] = [$idx('WRONG', ['customer_email', 'store_id'])];
-$lookup = new IndexedLookup($resource, $url);
+$lookup = new IndexedLookup($resource, $url, new LookupIndex($resource, new ScopeConfig()));
 $service = new Service($access, $lookup, $text, new Logger());
 $before = count($db->calls);
 $result = $service->search('guest@example.com', 'email');
 check(
     !$result['items'] &&
-        str_contains($result['notice'], 'needs a suitable database index') &&
+        str_contains($result['notice'], 'needs a ready custom index or a suitable native index') &&
         count($db->calls) === $before,
     'unsuitable email index refused with clear notice',
 );
@@ -359,10 +438,10 @@ check(
 );
 $db->indexes['prefix_sales_order'] = [$idx('EMAIL_ENTITY', ['customer_email', 'entity_id'])];
 $db->rows = [];
-$lookup = new IndexedLookup($resource, $url);
+$lookup = new IndexedLookup($resource, $url, new LookupIndex($resource, new ScopeConfig()));
 $access = new Access(
     $orderOnly,
-    new ModuleManager(),
+    new ModuleManager(['Magento_Rma']),
     new ScopeConfig(true),
 );
 $service = new Service($access, $lookup, $text, new Logger());
@@ -434,7 +513,7 @@ $cfg->values[$prefix . 'automatic'] = '1';
 $cfg->values[$prefix . 'customers'] = 'auto';
 $restrictedAccess = new Access(
     $orderOnly,
-    new ModuleManager(),
+    new ModuleManager(['Magento_Rma']),
     new ScopeConfig(true, [$prefix . 'orders' => 'auto', $prefix . 'customers' => 'auto']),
 );
 check(
@@ -468,7 +547,7 @@ $cfg->values[$prefix . 'invoices'] = 'demand';
 $cfg->values[$prefix . 'related_invoice'] = '0';
 $db->indexes['prefix_sales_order'] = [$idx('ORDER_NO', ['increment_id', 'store_id'], 'unique')];
 $db->rows = [['entity_id' => 12, 'increment_id' => '000012', 'status' => 'processing', 'store_id' => 1]];
-$lookup = new IndexedLookup($resource, $url);
+$lookup = new IndexedLookup($resource, $url, new LookupIndex($resource, new ScopeConfig()));
 $service = new Service($access, $lookup, $text, new Logger());
 $before = count($db->calls);
 $result = $service->search('000012', 'order');
@@ -594,4 +673,55 @@ check(
     $text->withCategoryPaths($plain) === $plain && count($db->calls) === $before,
     'missing native name index preserves original result without scans',
 );
+$launcher = ['Webficial_LauncherAdvanced::use', 'Webficial_LauncherAdvanced::entity_search'];
+$roles = [
+    'launcher' => [$launcher, []],
+    'orders' => [[...$launcher, 'Magento_Sales::actions_view'], ['orders']],
+    'catalog' => [
+        [...$launcher, 'Magento_Catalog::products', 'Magento_Catalog::categories'],
+        ['products', 'categories'],
+    ],
+    'customers' => [[...$launcher, 'Magento_Customer::manage'], ['customers']],
+    'no launcher' => [['Magento_Customer::manage'], []],
+];
+foreach ($roles as $role => [$grants, $expected]) {
+    $auth = new class ($grants) extends Authorization {
+        public function __construct(private array $grants)
+        {
+        }
+
+        public function isAllowed($acl): bool
+        {
+            return in_array($acl, $this->grants, true);
+        }
+    };
+    $policy = new Access($auth, new ModuleManager(), new ScopeConfig(true));
+    $restricted = new Service($policy, $lookup, $text, new Logger());
+    check(array_keys($restricted->groups()) === $expected, $role . ' role group boundary');
+    $before = count($db->calls);
+    foreach (array_diff(['customers', 'orders', 'categories', 'products'], $expected) as $group) {
+        check(!$restricted->search('123', $group)['items'], $role . ' cannot search ' . $group);
+    }
+    check(count($db->calls) === $before, $role . ' denied groups execute no SQL');
+}
+$before = count($db->calls);
+check(
+    !$service->search('猫', 'sku')['items'] && count($db->calls) === $before,
+    'minimum length counts Unicode characters'
+);
+
+$db->rows = [['entity_id' => 31, 'increment_id' => 'WEB-0021', 'store_id' => 2]];
+$matches = $lookup->find('order', 'WEB-0021', false, 5);
+check(
+    $matches[0]['label'] === 'WEB-0021' && end($db->calls)[1] === ['WEB-0021'],
+    'alphanumeric increment ID preserves its prefix and leading zeros'
+);
+$before = count($db->calls);
+foreach (["123\0", str_repeat(' ', 128) . '123'] as $invalidQuery) {
+    check(
+        !$service->search($invalidQuery, 'order')['items'] && count($db->calls) === $before,
+        'invalid raw identifier cannot become valid after trimming'
+    );
+}
+
 fwrite(STDOUT, "All checks passed. No database or Magento runtime was used.\n");

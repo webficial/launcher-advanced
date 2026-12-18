@@ -28,7 +28,7 @@ class Settings
     }
 
     /**
-     * Resolve the configured placement, with a header fallback for legacy values.
+     * Resolve the configured placement, with a header fallback for invalid values.
      */
     public function placement(): string
     {

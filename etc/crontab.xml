@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <job name="webficial_launcher_sync" instance="Webficial\LauncherAdvanced\Cron\Sync" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="webficial_launcher_staging_catalog_sync" instance="Webficial\LauncherAdvanced\Cron\CatalogSync" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+    </group>
+</config>

@@ -5,6 +5,7 @@ namespace Webficial\LauncherAdvanced\Controller\Adminhtml\Search;
 
 use Magento\Backend\App\Action;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Webficial\LauncherAdvanced\Model\Settings;
@@ -14,6 +15,7 @@ use Psr\Log\LoggerInterface;
 class Index extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'Webficial_LauncherAdvanced::entity_search';
+
     /**
      * Initialize the Admin action.
      *
@@ -38,17 +40,18 @@ class Index extends Action implements HttpPostActionInterface
      */
     public function execute(): Json
     {
+        $request = $this->getRequest();
         $result = $this->json->create();
         $result->setHeader('Cache-Control', 'private, no-store, max-age=0', true);
-        if (!$this->settings->enabled()) {
+        if (!$request instanceof Http || !$this->settings->enabled()) {
             return $result->setHttpResponseCode(403)->setData(['items' => []]);
         }
-        $query = $this->getRequest()->getPostValue('query');
-        $type = $this->getRequest()->getPostValue('type', 'all');
+        $query = $request->getPostValue('query');
+        $type = $request->getPostValue('type', 'all');
         if (!is_string($query) ||
             !is_string($type) ||
-            strlen($query) > Service::MAX_QUERY_BYTES ||
-            preg_match('//u', $query) !== 1
+            strlen($type) > 64 ||
+            !$this->search->validQuery($query)
         ) {
             return $result->setHttpResponseCode(400)->setData(['items' => []]);
         }
@@ -62,7 +65,7 @@ class Index extends Action implements HttpPostActionInterface
             return $result->setData($this->search->search($query, $type));
         } catch (\Throwable $e) {
             // Avoid recording query values or SQL containing customer information.
-            $this->logger->warning('Advanced Launcher search failed: ' . get_class($e));
+            $this->logger->warning('Launcher Advanced search failed: ' . get_class($e));
             return $result->setHttpResponseCode(503)->setData(['items' => []]);
         }
     }

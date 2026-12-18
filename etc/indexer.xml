@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Indexer/etc/indexer.xsd">
+    <indexer id="webficial_launcher_products" view_id="webficial_launcher_products" class="Webficial\LauncherAdvanced\Model\OpenSearch\ProductIndexer">
+        <title translate="true">Launcher Advanced — OpenSearch Products</title>
+        <description translate="true">Admin product name and SKU index; use Update by Schedule.</description>
+    </indexer>
+    <indexer id="webficial_launcher_categories" view_id="webficial_launcher_categories" class="Webficial\LauncherAdvanced\Model\OpenSearch\CategoryIndexer">
+        <title translate="true">Launcher Advanced — OpenSearch Categories</title>
+        <description translate="true">Admin category name and path index; use Update by Schedule.</description>
+    </indexer>
+</config>

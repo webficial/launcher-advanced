@@ -1,3 +1,5 @@
+@js-launcher-panel: #fafafa;
+@js-launcher-star: #9d6900;
 @js-launcher-clear-border: #bbb;
 @js-launcher-clear-hover-background: #f3f3f3;
 @js-launcher-clear-hover-text: #222;
@@ -7,6 +9,7 @@
 @js-launcher-focus-border: #777;
 @js-launcher-footer-border: #e4e4e4;
 @js-launcher-heading-text: #242424;
+@js-launcher-modal-radius: 14px;
 @js-launcher-modal-shadow: rgba(0, 0, 0, .2);
 @js-launcher-muted-text: #666;
 @js-launcher-result-selected-background: #f0f0f0;
@@ -82,10 +85,16 @@
         display: none;
     }
 }
+// Match the native popup and its inner-scroll modifier so framework rules
+// cannot leave squared corners or let the scrolling surface paint over them.
 .js-launcher-modal {
-    .modal-inner-wrap {
-        border-radius: 14px;
+    .modal-inner-wrap,
+    &.modal-popup .modal-inner-wrap,
+    &.modal-popup._inner-scroll .modal-inner-wrap {
+        background-clip: padding-box;
+        border-radius: @js-launcher-modal-radius;
         box-shadow: 0 12px 42px @js-launcher-modal-shadow;
+        max-height: 75vh;
         max-width: 640px;
         overflow: hidden;
         width: 92%;
@@ -104,7 +113,11 @@
     .action-close {
         padding: 20px;
     }
-    .modal-content {
+    .modal-content,
+    &.modal-popup .modal-content,
+    &.modal-popup._inner-scroll .modal-content {
+        min-height: 0;
+        overflow: hidden;
         padding: 0 24px 18px;
     }
     .modal-footer {
@@ -221,10 +234,229 @@
         overflow-wrap: anywhere;
         padding: 15px 2px 10px;
     }
+    .js-launcher-dialog {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(~"75vh - 90px");
+        min-height: 0;
+    }
+    .js-launcher-dialog > :not(.js-launcher-results) {
+        flex-shrink: 0;
+    }
     .js-launcher-results {
+        flex: 1 1 auto;
         max-height: 48vh;
-        min-height: 70px;
+        min-height: 0;
         overflow-y: auto;
+    }
+    //  The home view is a dashboard, not the normal search-results list.
+    //  Each panel has a fixed heading/footer and its own scrollable body.
+    &.js-launcher-home-modal {
+        .modal-content {
+            overflow: hidden;
+        }
+        .js-launcher-dialog {
+            max-height: calc(~"75vh - 90px");
+        }
+    }
+    .js-launcher-status[hidden] {
+        display: none;
+    }
+    .js-launcher-home {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        height: 330px;
+        margin-top: 14px;
+        max-height: calc(~"75vh - 170px");
+        min-height: 0;
+        overflow: hidden;
+    }
+    .js-launcher-home:empty {
+        height: auto;
+        margin-top: 0;
+    }
+    .js-launcher-home > .js-launcher-saved-panel:only-child {
+        grid-column: 1 / -1;
+    }
+    .js-launcher-saved-panel {
+        background: @js-launcher-panel;
+        border: 1px solid @js-launcher-footer-border;
+        border-radius: 9px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+        padding: 5px;
+    }
+    .js-launcher-saved-panel[data-section='favorites'] {
+        background: @js-launcher-surface;
+    }
+    .js-launcher-home .js-launcher-saved-heading {
+        border-bottom: 1px solid @js-launcher-footer-border;
+        flex: 0 0 auto;
+        gap: 4px;
+        min-height: 34px;
+        padding: 0 4px 5px;
+        text-transform: none;
+    }
+    .js-launcher-saved-title {
+        align-items: center;
+        color: @js-launcher-heading-text;
+        display: flex;
+        flex: 1 1 auto;
+        font-size: 12px;
+        gap: 4px;
+        min-width: 0;
+        white-space: nowrap;
+    }
+    .js-launcher-saved-title > span:nth-child(2) {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .js-launcher-section-icon {
+        color: @js-launcher-muted-text;
+        font-size: 15px;
+    }
+    [data-section='favorites'] .js-launcher-section-icon {
+        color: @js-launcher-star;
+    }
+    .js-launcher-section-count {
+        background: @js-launcher-shortcut-background;
+        border-radius: 9px;
+        color: @js-launcher-muted-text;
+        font-size: 10px;
+        padding: 1px 5px;
+    }
+    .js-launcher-saved-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 4px 0;
+    }
+    .js-launcher-saved-footer {
+        border-top: 1px solid @js-launcher-footer-border;
+        flex: 0 0 auto;
+        padding-top: 3px;
+        text-align: center;
+    }
+    .js-launcher-saved-footer:empty {
+        display: none;
+    }
+    .js-launcher-home .js-launcher-result-row {
+        border-radius: 6px;
+        gap: 1px;
+        min-width: 0;
+    }
+    .js-launcher-home .js-launcher-result-row:hover {
+        background: @js-launcher-result-selected-background;
+    }
+    .js-launcher-home .js-launcher-result {
+        background: transparent;
+        border-radius: 6px;
+        gap: 5px;
+        height: 46px;
+        min-height: 46px;
+        padding: 5px 3px;
+    }
+    .js-launcher-home .js-launcher-result[aria-selected='true'] {
+        background: @js-launcher-result-selected-background;
+        box-shadow: inset 3px 0 0 @js-launcher-config-highlight;
+    }
+    .js-launcher-home .js-launcher-result-icon {
+        flex-basis: 17px;
+    }
+    .js-launcher-home .js-launcher-result-icon svg {
+        height: 17px;
+        width: 17px;
+    }
+    .js-launcher-home .js-launcher-title,
+    .js-launcher-home .js-launcher-subtitle {
+        font-size: 12px;
+        line-height: 1.35;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .js-launcher-home .js-launcher-subtitle {
+        font-size: 11px;
+        margin-top: 2px;
+    }
+    //  Keep the full path in the anchor title/accessible name; compact rows are two lines.
+    .js-launcher-home .js-launcher-subtitle + .js-launcher-subtitle,
+    .js-launcher-home .js-launcher-result-type,
+    .js-launcher-home .js-launcher-result-arrow {
+        display: none;
+    }
+    .js-launcher-home .js-launcher-preference-action {
+        border-radius: 4px;
+        font-size: 12px;
+        min-height: 26px;
+        padding: 4px 6px;
+    }
+    .js-launcher-home .js-launcher-result-row .js-launcher-preference-action {
+        font-size: 15px;
+        min-width: 20px;
+        padding: 3px;
+    }
+    .js-launcher-home .js-launcher-saved-heading .js-launcher-preference-action,
+    .js-launcher-home .js-launcher-saved-footer .js-launcher-preference-action {
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    @media (max-width: 540px) {
+        .js-launcher-home {
+            gap: 8px;
+            grid-auto-rows: minmax(0, 1fr);
+            grid-template-columns: minmax(0, 1fr);
+            height: 520px;
+        }
+        .js-launcher-home .js-launcher-saved-panel:only-child {
+            grid-row: 1 / -1;
+        }
+    }
+    .js-launcher-result-row {
+        align-items: center;
+        display: flex;
+        gap: 3px;
+    }
+    .js-launcher-result-row .js-launcher-result {
+        flex: 1;
+        min-width: 0;
+    }
+    .js-launcher-saved-heading {
+        align-items: center;
+        color: @js-launcher-muted-text;
+        display: flex;
+        font-size: 11px;
+        font-weight: 600;
+        justify-content: space-between;
+        padding: 10px 12px 4px;
+        text-transform: uppercase;
+    }
+    .js-launcher-preference-action {
+        background: transparent;
+        border: 0;
+        color: @js-launcher-muted-text;
+        flex: 0 0 auto;
+        padding: 7px 8px;
+    }
+    .js-launcher-preference-action[aria-pressed='true'] {
+        color: @js-launcher-star;
+    }
+    .js-launcher-preference-action:hover,
+    .js-launcher-preference-action:focus-visible {
+        background: @js-launcher-result-selected-background;
+        color: @js-launcher-result-text;
+    }
+    .js-launcher-empty {
+        color: @js-launcher-muted-text;
+        padding: 12px;
     }
     .js-launcher-result {
         align-items: center;
@@ -318,7 +550,9 @@
         .modal-header {
             padding: 18px 16px 12px;
         }
-        .modal-content {
+        .modal-content,
+        &.modal-popup .modal-content,
+        &.modal-popup._inner-scroll .modal-content {
             padding: 0 16px 16px;
         }
         .js-launcher-modes {

@@ -14,6 +14,7 @@ use Psr\Log\LoggerInterface;
 class Index extends Action implements HttpGetActionInterface
 {
     public const ADMIN_RESOURCE = 'Webficial_LauncherAdvanced::use';
+
     /**
      * Initialize the Admin action.
      *
@@ -46,7 +47,7 @@ class Index extends Action implements HttpGetActionInterface
         try {
             return $result->setData(['items' => $this->navigation->getItems()]);
         } catch (\Throwable $e) {
-            $this->logger->error('Launcher navigation failed', ['exception' => $e]);
+            $this->logger->error('Launcher navigation failed', ['exception_type' => get_class($e)]);
             return $result->setHttpResponseCode(500)->setData(['items' => []]);
         }
     }
